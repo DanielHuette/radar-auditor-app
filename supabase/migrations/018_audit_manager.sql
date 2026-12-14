@@ -1,8 +1,3 @@
--- The audit manager (an agent that carries one audit from collecting to the report) writes its notes and its
--- verdict as audit_events of the kind manager, and takes the jobs of one audit one by one.
--- Input: migrations 001-017. | Output: kind manager in audit_events, function claim_audit_job.
--- Every statement is guarded, so running the file twice changes nothing.
-
 alter table public.audit_events drop constraint if exists audit_events_kind_check;
 alter table public.audit_events add constraint audit_events_kind_check check (kind in ('route', 'check', 'manager'));
 

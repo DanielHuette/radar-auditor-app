@@ -1,5 +1,3 @@
-# Click-through by organic position (German averages, ranges) and enquiry rates by industry group.
-# Every forecast in a report is shown as a low-high range and labelled as an estimate.
 organic_ctr:
   1: [0.25, 0.35]
   2: [0.12, 0.18]
@@ -15,7 +13,6 @@ local_pack_ctr:
   3: [0.07, 0.10]
   none: [0.0, 0.0]
 enquiry_rate_by_industry:
-  # Keys are the group ids from branchen.yaml; older stored industries are mapped there first.
   bauhandwerk: [0.05, 0.10]
   haustechnik: [0.06, 0.10]
   holz_innenausbau: [0.05, 0.09]
@@ -34,14 +31,12 @@ volume_fallback_when_unknown:
   small_city: [20, 80]
   medium_city: [80, 300]
   large_city: [300, 1200]
-# Values the sales report uses when it calls the forecast.
 report_target_position: 3
 report_city_size: medium_city
 city_size_labels:
   small_city: Kleinstadt
   medium_city: mittelgroße Stadt
   large_city: Großstadt
-# Wording of the assumptions listed under every forecast. Placeholders are filled by the code.
 assumption_texts:
   click_rates: "Klickraten je Platz sind deutsche Durchschnittswerte; Sie erhalten Klicks aus der normalen Suche und aus der Kartenliste."
   target_position: "Nach der Optimierung wird für jeden Suchbegriff Platz {target} angenommen; wo Sie heute schon besser stehen, bleibt Ihr heutiger Platz."

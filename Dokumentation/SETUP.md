@@ -1,97 +1,120 @@
-# Service setup
+# Setting up the services
 
 German version: [SETUP.de.md](SETUP.de.md)
 
-Do this once, in this order; then continue with the [operating manual](BETRIEBSANLEITUNG.de.md). Expect about an hour. Click paths match the service dashboards as of October 2026; if a button is named slightly differently, look for the closest word.
+You set this up once, in this order. Running the worker on the server is described in [SERVER.md](SERVER.md), daily work in the [operating manual](BETRIEBSANLEITUNG.md). The click paths match the services' interfaces at the end of 2026; if a button is named slightly differently by now, look for the closest word.
 
 What you have at the end:
 
-| Service | Purpose | What you note down |
+| Service | What for | What goes into the `.env` |
 |---|---|---|
-| Supabase | database, sign-in, file storage, job queue | project URL, public key (anon), secret key (service_role) |
-| Cloudflare Pages | serves the app at app.radarauditor.speedofthespirit.dev | API token and account ID, stored as GitHub repository secrets |
-| Google Cloud | load-time measurement (PageSpeed Insights) and Google profile data (Places) | one key |
-| Your PC | worker in a Docker container, Claude Code | the `.env` file |
+| Supabase, self-hosted on the same server | database, file storage, job queue | `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_ROLE_TOKEN` |
+| Google Cloud | load-time measurement (PageSpeed Insights), Google profile data (Places), access for audits with customer access | `GOOGLE_API_KEY`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` |
+| DataForSEO | search results, Maps, questions to ChatGPT and Gemini, Google AI mode, ads | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` |
+| Apify | Google search, social media profiles | `APIFY_TOKEN` |
+| OpenAI | optional: fallback route for ChatGPT | `OPENAI_API_KEY` |
+| Anthropic Console | Claude Code in the container | `ANTHROPIC_API_KEY` |
+| ntfy | optional: notice to the phone | `NTFY_SERVER`, `NTFY_TOPIC`, `NTFY_TOKEN` |
 
-## 1. Supabase
+All keys go only into the `.env` on the server ([SERVER.md](SERVER.md) section 2), never into the repository and never into a message.
 
-1. **Create the project.** Open https://supabase.com/dashboard, sign in, click **New project**. Pick your organisation, name it `radarauditor`, let the dashboard **Generate a password** for the database and store it in your password manager. Under **Region** choose **Central EU (Frankfurt)** so the data stays in Germany. Click **Create new project** and wait about two minutes.
-2. **Run the four database scripts, in order.** Left sidebar **SQL Editor**, **New query**. Paste the whole content of `supabase/migrations/001_schema.sql`, click **Run** at the bottom right; the result reads "Success. No rows returned". Repeat with `002_functions.sql`, `003_security.sql` and `004_access.sql`, each in a new query. A script runs only once; a second run reports "already exists".
-3. **Turn off self sign-up.** **Authentication** → **Sign In / Providers** (older dashboard: **Providers**, section **User Signups**). Switch off **Allow new users to sign up** and save. The app address and the public key are visible to anyone; without this switch anyone could create an account and read all customer data.
-4. **Create your operator account.** **Authentication** → **Users** → **Add user** → **Create new user**. Enter e-mail and a strong password, tick **Auto Confirm User**, click **Create user**. You sign in to the app with these.
+## 1. Supabase on your own server
 
-   Then run `supabase/migrations/005_roles.sql` in the **SQL Editor**. It sets up the roles: administrators may do everything, every other account reads only. Register your account as administrator (adjust the e-mail) and click **Run**:
+Supabase runs as a group of containers on the same Hostinger server (`supabase-db`, `supabase-rest`, `supabase-auth`, `supabase-storage`, `supabase-studio` and more). Everything goes through the gateway `supabase-envoy`. The worker sits on the Docker network `supabase_default` and reaches Supabase at `http://supabase-envoy:8000`.
+
+1. **Apply the database changes.** First the tables of the customer management (schema `crm`); they belong to the customer management program, not to this repository. Then the files in `supabase/migrations/` in order, from `001_schema.sql` to `034_kunden_aus_kundenverwaltung.sql`. Some numbers do not exist (008, 026 to 029). How to do it is in [SERVER.md](SERVER.md) section 8.
+2. **Check the storage buckets.** In Supabase Studio, on the left **Storage**. You see `raw`, `reports`, `documents` and `exports`, all marked private. If one is missing, `003_security.sql` did not run through.
+3. **Make yourself an administrator.** Many functions (starting an audit, for example) may only be called by administrators. Add your user account in Supabase (**Authentication** → **Users**) like this, with your e-mail:
 
    ```sql
-   insert into public.app_admins (user_id) select id from auth.users where lower(email) = 'you@example.com';
+   insert into public.app_admins (user_id)
+   select id from auth.users where lower(email) = 'you@example.com'
+   on conflict do nothing;
+   ```
+4. **The role `radar_worker`.** `031_worker_role.sql` creates the database role `radar_worker`. It may only use the tables and functions the worker needs. The worker signs in with the public key (anon) and a signed token of this role:
+   - `SUPABASE_SERVICE_KEY` is the public key (`ANON_KEY`) from the settings file of the self-hosted Supabase.
+   - `SUPABASE_ROLE_TOKEN` is a token (JWT, JSON Web Token) with `"role": "radar_worker"`, signed with the `JWT_SECRET` from the same settings file.
+
+   On the RepoCity server `/opt/betrieb/radar_zugang.py` creates both and writes them into the `.env` ([SERVER.md](SERVER.md) section 2). If `SUPABASE_ROLE_TOKEN` is empty, the key alone decides the rights; that is not intended.
+5. **The address.** `SUPABASE_URL=http://supabase-envoy:8000`. It only works on the Docker network `supabase_default`, that is inside the worker container.
+
+## 2. Google Cloud: PageSpeed and Places
+
+1. **Create a project.** Open https://console.cloud.google.com, the project picker at the top → **New project**, name `radarauditor`, **Create**. Then select this project at the top.
+2. **Add a billing account.** The Places interface requires one, even if you stay within the monthly free quota. On the left **Billing** → **Link a billing account** and follow the steps.
+3. **Enable the two interfaces.** **APIs & Services** → **Library**. Search for `PageSpeed Insights API`, open it, **Enable**. Go back, search for `Places API (New)`, open it, **Enable**. Careful: not the old "Places API" without "(New)".
+4. **Create the key and restrict it.** **APIs & Services** → **Credentials** → **Create credentials** → **API key**. Copy the key, then click it (**Edit API key**), under **API restrictions** choose **Restrict key**, tick **PageSpeed Insights API** and **Places API (New)**, **Save**. It goes into the `.env` as `GOOGLE_API_KEY`. Without it the worker does not start.
+
+## 3. Google access for audits with customer access
+
+An audit with access reads calls, direction requests and website clicks from the business profile, search queries with clicks from Search Console, visits and enquiries from Google Analytics and the owner's replies to reviews. It reads them with **your** Google account, which every customer adds as a manager of the profile and as a user of Search Console and Analytics (instructions for the customer at the end of the [operating manual](BETRIEBSANLEITUNG.md)). You give RadarAuditor permission once; after that the worker renews the access by itself.
+
+1. **Enable the six interfaces.** In the Google Cloud project from section 2: **APIs & Services** → **Library**, search one after the other and **Enable**: `Google Search Console API`, `Google Analytics Data API`, `Business Profile Performance API`, `My Business Account Management API`, `My Business Business Information API`, `Google My Business API`.
+2. **Apply for access to the business profile interfaces.** Google only opens them after a short application: open https://developers.google.com/my-business/content/prereqs, follow **Request access to the API** and enter the project number (project overview, **Project info**). Approval takes a few days. Until then the profile figures and the owner's replies show "not measurable" and the audit carries a warning; Search Console and Analytics already work.
+3. **Set up the consent screen.** **APIs & Services** → **OAuth consent screen** (newer interface: **Google Auth Platform**). **Get started**: app name `RadarAuditor`, your e-mail as support address, under **Audience** **External**, contact e-mail, agree, **Create**. Under **Audience** add your own Google address as a **Test user**. Under **Data access** → **Add or remove scopes** tick `.../auth/business.manage`, `.../auth/webmasters.readonly` and `.../auth/analytics.readonly`, **Update**, **Save**.
+4. **Create the desktop client.** **APIs & Services** → **Credentials** → **Create credentials** → **OAuth client ID**, **Application type** **Desktop app**, name `RadarAuditor`, **Create**. Put **Client ID** and **Client secret** into the `.env` as `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` and restart the worker.
+5. **Grant permission once.** On the server in `/opt/radarauditor`:
+
+   ```
+   docker compose -f docker-compose.yml -f docker-compose.server.yml exec -it worker radarauditor google auth --manual
    ```
 
-   The app then needs migrations 006 to 015 (after the CRM migrations in the same project): [SERVER.md section 5](SERVER.md#5-apply-the-database-migrations-006-to-015).
-5. **Copy the URL and both keys.** Click **Connect** at the top or open **Project Settings** → **API Keys**. You need:
-   - **Project URL**, like `https://abcdefghijkl.supabase.co` (under **Project Settings** → **Data API** if it is not next to the keys).
-   - **anon public** from the tab **Legacy API Keys**. It goes into the app.
-   - **service_role secret** from the same tab, shown with **Reveal**. It goes only into `.env` on your PC, never into the app or a message.
+   The command shows a long address. Open it in your browser, sign in with the Google account the customers add, confirm the warning "Google hasn't verified this app" with **Continue** and allow all three accesses. The browser then shows an error page; copy its full address into the terminal. The terminal reports `stored Google authorisation for 3 scopes`. The refresh token is stored in the database (table `settings`, key `google_oauth`).
+6. **Keep the access alive.** While the consent screen is in status **Testing**, Google ends the permission after seven days. Under **Audience** click **Publish app** (status **In production**); Google checks nothing for your own account, the warning from step 5 stays. If an audit reports "Google authorisation was revoked or expired", repeat step 5.
 
-   If your project only shows the new keys, use the **Publishable key** for anon and the **Secret key** for service_role.
-6. **Check the four storage buckets.** Left **Storage**: `raw`, `reports`, `documents` and `exports`, all marked "Private". If one is missing, `003_security.sql` did not run through.
+## 4. DataForSEO
 
-## 2. Cloudflare Pages
+DataForSEO supplies search results, Google Maps, the answers of ChatGPT and Gemini, the Google AI mode and ads data. Every request costs money.
 
-The app is built and published by GitHub Actions with Wrangler (`.github/workflows/deploy-app.yml`), not by a Git connection in Cloudflare. The workflow runs only on a push to the branch `app-veroeffentlichen` or when started by hand under **Actions** → **Deploy app** → **Run workflow**; a push to `main` runs the automatic check (`.github/workflows/ci.yml`) and publishes nothing. Before publishing it runs `npm ci`, `npm run check`, `npm test` and `npm run build` in `app/`. The Pages project `radarauditor` belongs to the public site (`.github/workflows/deploy-site.yml`); the app has its own project `radarauditor-app`.
+1. Create an account at https://app.dataforseo.com and top up credit.
+2. Under **API Access** you find the login and the password for the interface (not the account password). They go into the `.env` as `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD`.
+3. Leave `DATAFORSEO_EUR_PER_USD=1`; it counts every dollar as a euro against the monthly cap and so errs on the safe side.
 
-1. **Create the Pages project once.** In the folder `app` run `npx --yes wrangler@3 pages project create radarauditor-app --production-branch main`; on first use Wrangler asks you to sign in to Cloudflare in the browser. The workflow deploys with `--branch main`, so every publication goes to production.
-2. **Create an API token.** Open https://dash.cloudflare.com, top right **My Profile** → **API Tokens** → **Create Token** → **Create Custom Token**. Permission **Account** · **Cloudflare Pages** · **Edit**, under **Account Resources** your account, then **Continue to summary** → **Create Token** and copy the token. The **Account ID** is shown on the **Workers & Pages** overview.
-3. **Store both as repository secrets.** On GitHub in the repository **Settings** → **Secrets and variables** → **Actions** → **New repository secret**, once for `CLOUDFLARE_API_TOKEN` (the token) and once for `CLOUDFLARE_ACCOUNT_ID` (the account ID).
-4. **Check the environment variables.** `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_CRM_ORIGIN` are set under `env` in `.github/workflows/deploy-app.yml`. All three are public by design: they ship in the browser bundle, and row level security protects the data. For another Supabase project replace them there with the project URL and the public key (anon) from step 1.5. Variables in the Cloudflare dashboard have no effect, because the build runs on GitHub. `VITE_CRM_ORIGIN` is the CRM address behind **Kundenakte im CRM öffnen** (`https://crm.speedofthespirit.dev`); when one of the three is missing, the app names it at start.
-5. **Publish.** Push the state to be released to the branch, for example `git push origin main:app-veroeffentlichen`. After a few minutes the run under **Actions** → **Deploy app** is green and the app runs at `radarauditor-app.pages.dev`. If it shows "App nicht eingerichtet", one of the two Supabase values was empty at build time.
-6. **Attach the custom domain.** In the Pages project `radarauditor-app` **Custom domains** → **Set up a custom domain**, enter `app.radarauditor.speedofthespirit.dev`, **Continue**, then **Activate domain**. If `speedofthespirit.dev` is already on Cloudflare, the DNS record is created for you. After a few minutes it reads "Active".
+The measuring services are switched on and capped in the customer management (monthly limit of the measuring services, entry `sources` in the table `settings`).
 
-## 3. Google Cloud
+## 5. Apify
 
-1. **Create a project.** Open https://console.cloud.google.com, project picker at the top → **New project**, name `radarauditor`, **Create**, then select it.
-2. **Link a billing account.** The Places API requires one even within the monthly free usage. Left **Billing** → **Link a billing account**.
-3. **Enable the two APIs.** **APIs & Services** → **Library**. Search `PageSpeed Insights API`, open it, **Enable**. Back, search `Places API (New)`, open it, **Enable**. Not the old "Places API" without "(New)".
-4. **Create and restrict the key.** **APIs & Services** → **Credentials** → **Create credentials** → **API key**, copy the key. Click the key (**Edit API key**), under **API restrictions** choose **Restrict key**, tick **PageSpeed Insights API** and **Places API (New)**, **Save**. Leave **Application restrictions** at **None**, because the address of a home internet line changes.
+Apify takes over Google searches of the audits and reads a customer's social media profiles (Instagram, Facebook, LinkedIn, X).
 
-## 4. The PC: worker and Claude Code
+1. Create an account at https://console.apify.com.
+2. Under **Settings** → **API & Integrations** copy the personal API token. It goes into the `.env` as `APIFY_TOKEN`.
+3. Leave `APIFY_EUR_PER_USD=1`. An empty `APIFY_TOKEN` means: no Apify route.
 
-Prerequisites on the PC: **Docker Desktop** (https://www.docker.com/products/docker-desktop), **uv** (https://docs.astral.sh/uv), **Git** and **Claude Code**. Clone the project with `git clone https://github.com/DanielHuette/RepoCity-RadarAuditor.git`; every command below runs in that project folder.
+## 6. OpenAI (fallback route)
 
-1. **Create `.env`.** Copy `.env.example` in the project folder and name the copy `.env`. It stays on the PC and never enters the repository (`.gitignore` excludes it).
+ChatGPT is asked through DataForSEO first, then on chatgpt.com in the server browser. If neither gives an answer, the worker asks through the OpenAI interface. This fallback is optional and costs money per request.
 
-   | Variable | Value |
-   |---|---|
-   | `SUPABASE_URL` | Supabase project URL, step 1.5 |
-   | `SUPABASE_SERVICE_KEY` | Supabase secret key (service_role), step 1.5 |
-   | `GOOGLE_API_KEY` | the Google key from step 3.4 |
-   | `RADAR_WORK_DIR` | hand-off folder between worker and Claude Code; keep `./work` |
-   | `FORECAST_PATH` | curves for the forecast range; keep `config/prognose.yaml` |
-   | `TEMPLATES_DIR` | report and document templates; keep `templates` |
-   | `CATALOGUE_PATH` | check catalogue; keep `config/pruefkatalog.yaml` |
-   | `QUESTIONS_PATH` | questions for the AI assistants; empty means `config/fragen.yaml` |
-   | `INDUSTRIES_PATH` | industry groups with labels and older stored values; empty means `config/branchen.yaml` |
-   | `EVENT_ENDPOINT` | address of a customer-management system that receives events; leave empty |
-   | `DATAFORSEO_LOGIN` | DataForSEO login; DataForSEO is switched on and capped in the app settings |
-   | `DATAFORSEO_PASSWORD` | DataForSEO API password |
-   | `DATAFORSEO_EUR_PER_USD` | euros per US dollar for the monthly cost cap; `1` errs on the safe side |
-   | `OPENAI_API_KEY` | optional: paid fallback when chatgpt.com blocks the server browser; empty means no fallback |
-   | `OPENAI_MODEL` | model of the ChatGPT fallback; keep the default |
-   | `CLAUDE_MODEL` | model Claude Code answers the assistant questions with; keep the default |
-   | `ASSISTANT_TIMEOUT_SECONDS` | seconds one assistant answer may take on a website or in Claude Code; keep the default `120` |
-   | `GOOGLE_OAUTH_CLIENT_ID` | only for audits with customer access: client ID from section 9 |
-   | `GOOGLE_OAUTH_CLIENT_SECRET` | only for audits with customer access: client secret from section 9 |
+1. On https://platform.openai.com/api-keys click **Create new secret key** and copy the key.
+2. It goes into the `.env` as `OPENAI_API_KEY`. Leave `OPENAI_MODEL` at the default. Empty means: no fallback.
 
-2. **Check the connection.** Open a terminal in the project folder, run `uv sync` once, then `uv run radarauditor health`. `ok` means URL and key are right; `error: missing environment variables: …` names the missing line.
-3. **Start the worker.** Start Docker Desktop, run `docker compose up -d` in the project folder. The first run builds the image (a few minutes). `docker compose ps` then lists the service `worker` as "Up". The container restarts by itself after a PC restart once Docker Desktop runs.
-4. **Open Claude Code in the project folder.** The command `/auswerten` is available from `.claude/commands/auswerten.md`.
+## 7. Anthropic Console (Claude Code)
 
-## 5. Your business data for quotes and contracts
+Claude Code runs in the worker container and logs in with a key from the Anthropic Console. Costs are drawn from the Console credit.
 
-The letterhead of quotes, service descriptions, contracts and proofs of service shows your business data; invoices are written by the CRM with its own company data. The data live in table `settings`. In Supabase **SQL Editor** → **New query**, paste, replace the placeholders, **Run**:
+1. Sign in at https://console.anthropic.com and top up credit under **Billing**.
+2. Under **API Keys** → **Create Key** create a key for the server and copy it.
+3. The key goes into the `.env` as `ANTHROPIC_API_KEY`. On the RepoCity server it is kept in the Supabase vault under the name `anthropic_api_key`, and `/opt/betrieb/radar_zugang.py` writes it from there into the `.env`. To store it in the vault, in the SQL Editor of Supabase Studio:
+
+   ```sql
+   select vault.create_secret('<key>', 'anthropic_api_key');
+   ```
+4. Leave `ANTHROPIC_EUR_PER_USD=1`. To check that Claude Code is logged in: [SERVER.md](SERVER.md) section 6.
+
+## 8. ntfy (optional)
+
+The worker can send a notice to the phone when an audit starts, finishes (with verdict and points) or fails (with the reason). The notice contains text only.
+
+1. Install the ntfy app on the phone.
+2. In the `.env` set `NTFY_TOPIC` to a long, random channel name and subscribe to the same channel in the app. `NTFY_SERVER` stays `https://ntfy.sh`, or the address of your own ntfy server; for your own server with access protection its token goes into `NTFY_TOKEN`.
+3. An empty `NTFY_TOPIC` switches the notices off.
+
+## 9. Your company details for quotes and contracts
+
+The letterhead of quotes, service descriptions, contracts and service records shows your company details. They are kept in the table `settings` under the key `supplier`. In the SQL Editor of Supabase Studio paste the following, replace the placeholders and click **Run**:
 
 ```sql
 insert into settings (key, value) values ('supplier', '{
-  "name": "Your business name",
+  "name": "Your company name",
   "owner": "First Last",
   "street": "Street 1",
   "postal_code": "48143",
@@ -111,46 +134,11 @@ on conflict (key) do update set value = excluded.value;
 
 | Field | Required | Meaning |
 |---|---|---|
-| `name`, `street`, `postal_code`, `city`, `email` | yes | as printed at the top of every document |
-| `iban`, `bic`, `bank_name` | yes | your bank account |
-| `tax_number` or `vat_id` | one of them | tax number or VAT identification number |
+| `name`, `street`, `postal_code`, `city`, `email` | yes | as it appears at the top of every document |
+| `iban`, `bic`, `bank_name` | yes | your bank details |
+| `tax_number` or `vat_id` | one of the two | tax number from the tax office or VAT identification number |
 | `owner`, `phone` | no | owner and phone |
-| `small_business` | no, default `false` | `true` for a small business under § 19 UStG; quotes then carry no VAT |
-| `payment_terms_days` | no, default 14 | payment term the contract names, in days |
+| `small_business` | no, default `false` | `true` if you are a small business under section 19 of the German VAT Act; then without VAT |
+| `payment_terms_days` | no, default 14 | payment term stated in the contract, in days |
 
-## 6. The Archivo font
-
-The app ships the Archivo font itself: `app/public/fonts/Archivo-Variable.woff2` with its licence `OFL.txt` (SIL Open Font License 1.1). It is not loaded from Google, because that sends every visitor's address to Google, which is actionable under German law. The PDF reports in the container use DejaVu Sans as long as Archivo is not installed there.
-
-## 7. Optional: paid services
-
-| Service | Purpose | Where to get the key | `.env` line |
-|---|---|---|---|
-| DataForSEO | search volume, link data, ranked keywords (checks c2, c12, i1–i3, i5, j5) and the Google searches the browser is blocked from; on by default with a monthly cost cap in the app settings | https://app.dataforseo.com → **API Access** | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` |
-| OpenAI | asks ChatGPT when chatgpt.com blocks the server browser | https://platform.openai.com/api-keys → **Create new secret key** | `OPENAI_API_KEY` |
-
-ChatGPT and the Google AI mode are asked on their websites in the server browser first; Claude is always asked through Claude Code. Both services above charge per request. After changing `.env`, `docker compose up -d` restarts the worker with the new values.
-
-## 8. Mail reading
-
-The CRM's mail worker files incoming mail and queues two kinds for the RadarAuditor: mails of unknown senders (is this a possible customer?) and mails of customers with a sent quote (do they accept or decline?). The worker takes several of them at once with `crm.claim_mail_triage` and asks Claude Code about one mail per idle poll, after the requested documents, on the Claude subscription and without any tool, with no settings, plugins, hooks or MCP servers of the server loaded; the paid API is never used. Without a Claude Code login or with a used-up subscription the held mails are let go without being counted as failed, and reading pauses until Claude Code was checked again. The answers go back to the CRM, which files the sender or records the acceptance.
-
-| `.env` line | Default | Meaning |
-|---|---|---|
-| `MAIL_TRIAGE_BATCH` | 5 | mails taken from the CRM at once, at most 50; one is read per idle poll; 0 switches mail reading off |
-| `MAIL_TRIAGE_TIMEOUT_SECONDS` | 120 | seconds one answer may take |
-| `MAIL_TRIAGE_CLAIM_SECONDS` | 900 | seconds the taken mails stay reserved, 30 to 3600; at least batch times answer time, which may not exceed 3600 |
-| `MAIL_TRIAGE_MODEL` | `sonnet` | Claude Code model that reads the mails |
-
-Mail reading needs the CRM migration with `crm.mail_triage` and Claude Code signed in on the server. Whether it works shows next to the server status in the app ("Mails lesen steht: …" with the reason) and in the heartbeat (`mail_reading_available`, `mail_reading_reason`).
-
-## 9. Google access for audits with customer access
-
-An audit with access reads calls, direction requests and website clicks from the Business Profile, queries with clicks from Search Console, visits and enquiries from Google Analytics, and the owner's replies to reviews (checks m1 to m4, and g4 and g5 from the real replies). It reads them with **your** Google account, which each customer adds as manager of the profile and as user of Search Console and Analytics (customer instructions at the end of the [operating manual](BETRIEBSANLEITUNG.de.md#anhang-anleitung-für-den-kunden)). You authorise RadarAuditor once; the worker then refreshes the access by itself.
-
-1. **Enable the six interfaces.** In the Google Cloud project from section 3: **APIs & Services** → **Library**, search and **Enable** each: `Google Search Console API`, `Google Analytics Data API`, `Business Profile Performance API`, `My Business Account Management API`, `My Business Business Information API`, `Google My Business API`.
-2. **Apply for Business Profile access.** Google releases the Business Profile interfaces only after a short application: open https://developers.google.com/my-business/content/prereqs, follow **Request access to the API** and enter the project number (dashboard of the project, **Project info**). Approval takes a few days. Until then the profile figures (m1) and owner replies (m4) read "not measurable" and the audit carries a warning; Search Console and Analytics work already.
-3. **Set up the consent screen.** **APIs & Services** → **OAuth consent screen** (newer console: **Google Auth Platform**). **Get started**: app name `RadarAuditor`, your e-mail as support address, **Audience** **External**, contact e-mail, accept, **Create**. Under **Audience** add your own Google address as **Test user**. Under **Data access** → **Add or remove scopes** tick `.../auth/business.manage`, `.../auth/webmasters.readonly` and `.../auth/analytics.readonly`, **Update**, **Save**.
-4. **Create the desktop client.** **APIs & Services** → **Credentials** → **Create credentials** → **OAuth client ID**, **Application type** **Desktop app**, name `RadarAuditor PC`, **Create**. Copy **Client ID** and **Client secret** into `.env` as `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`.
-5. **Authorise once.** On the PC in the project folder: `uv run radarauditor google auth`. The command prints a long address; open it in the browser, sign in with the Google account the customers add, confirm the warning "Google hasn't verified this app" with **Continue** and allow all three accesses. The tab then reads "RadarAuditor received the Google authorisation" and the terminal `stored Google authorisation for 3 scopes`. The refresh token is stored in Supabase (table `settings`, key `google_oauth`), so the worker container needs nothing else. If the browser runs on another device, use `uv run radarauditor google auth --manual`: after approval the browser shows an error page; copy its whole address into the terminal.
-6. **Keep the access alive.** While the consent screen is in the publishing status **Testing**, Google ends the authorisation after seven days. Under **Audience** click **Publish app** (status **In production**); for your own account no review by Google is needed, the warning from step 5 stays. If the audit ever warns "Google authorisation was revoked or expired", run step 5 again.
+Questions: kontakt@repocity.io

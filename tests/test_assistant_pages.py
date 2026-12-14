@@ -1,9 +1,3 @@
-"""Tests for asking ChatGPT and the Google AI mode on their websites.
-
-Context: Unit tests on saved-shape fake pages and a fake browser; no Chromium, no network. |
-Input: Fixtures. | Output: Assertions.
-"""
-
 import pytest
 from conftest import BrowserFactory, FakeDocument
 
@@ -40,7 +34,6 @@ CHATGPT_WALL = """
 
 
 def test_read_answer_of_chatgpt_takes_links_and_favicon_citations() -> None:
-    """Favicon pills become sources; map credits and scripts are left out."""
     reading = assistant_pages.read_answer(CHATGPT_DONE, CHATGPT)
 
     assert reading.complete is True
@@ -50,12 +43,10 @@ def test_read_answer_of_chatgpt_takes_links_and_favicon_citations() -> None:
 
 
 def test_read_answer_of_chatgpt_is_incomplete_while_streaming() -> None:
-    """Without the completion mark the answer is still being written."""
     assert assistant_pages.read_answer(CHATGPT_STREAMING, CHATGPT).complete is False
 
 
 def test_read_answer_without_an_answer_is_empty() -> None:
-    """A page without an answer container reads as empty and incomplete."""
     reading = assistant_pages.read_answer(CHATGPT_START, CHATGPT)
 
     assert (reading.text, reading.sources, reading.complete) == ("", [], False)
@@ -71,12 +62,10 @@ def test_read_answer_without_an_answer_is_empty() -> None:
     ],
 )
 def test_is_login_request_only_matches_short_login_answers(text: str, expected: bool) -> None:
-    """A long answer that happens to contain a phrase is a real answer."""
     assert assistant_pages.is_login_request(text) is expected
 
 
 def test_ensure_answerable_detects_login_pages_and_challenges() -> None:
-    """A sign-in address is a login wall; a Cloudflare challenge is a bot check."""
     with pytest.raises(LoginWallError, match="auth.openai.com"):
         assistant_pages.ensure_answerable("https://auth.openai.com/log-in", "<html></html>")
     with pytest.raises(SearchBlockedError, match="bot check"):
@@ -89,7 +78,6 @@ def test_ensure_answerable_detects_login_pages_and_challenges() -> None:
 async def test_ask_on_site_types_the_question_and_waits_for_the_complete_answer(
     fake_browser: BrowserFactory,
 ) -> None:
-    """The question is typed key by key, sent with Enter and read once ChatGPT marks it done."""
     fake = fake_browser(
         [FakeDocument(CHATGPT_START, after_submit=["", CHATGPT_STREAMING, CHATGPT_DONE])]
     )
@@ -108,7 +96,6 @@ async def test_ask_on_site_types_the_question_and_waits_for_the_complete_answer(
 
 
 async def test_ask_on_site_raises_on_a_login_answer(fake_browser: BrowserFactory) -> None:
-    """A site that answers only with a login request is a login wall."""
     fake = fake_browser([FakeDocument(CHATGPT_START, after_submit=[CHATGPT_WALL])])
 
     async with fake.service as service:
@@ -117,7 +104,6 @@ async def test_ask_on_site_raises_on_a_login_answer(fake_browser: BrowserFactory
 
 
 async def test_ask_on_site_gives_up_after_the_timeout(fake_browser: BrowserFactory) -> None:
-    """An answer that never completes is a temporary failure after timeout / poll interval."""
     fake = fake_browser([FakeDocument(CHATGPT_START, after_submit=[CHATGPT_STREAMING])])
 
     async with fake.service as service:
@@ -130,7 +116,6 @@ async def test_ask_on_site_gives_up_after_the_timeout(fake_browser: BrowserFacto
 async def test_ask_on_site_without_question_field_is_a_login_wall(
     fake_browser: BrowserFactory,
 ) -> None:
-    """A page that never shows the question field is treated as a login page."""
     fake = fake_browser(["<html><body>Bitte anmelden</body></html>"])
 
     async with fake.service as service:
@@ -144,10 +129,6 @@ async def test_ask_on_site_without_question_field_is_a_login_wall(
 async def test_ask_on_site_answers_a_cookie_dialog_that_appears_after_loading(
     fake_browser: BrowserFactory,
 ) -> None:
-    """Google lays its cookie dialog over the page a moment after it loaded.
-
-    The dialog is answered with the most data-saving choice before the AI mode is opened.
-    """
     fake = fake_browser(
         [
             FakeDocument(GOOGLE_HOME, later=[GOOGLE_HOME, GOOGLE_COOKIE_DIALOG]),
@@ -181,11 +162,6 @@ GOOGLE_COOKIE_DIALOG = GOOGLE_HOME.replace(
 async def test_ask_on_site_switches_google_to_its_ai_mode_and_waits_for_a_steady_answer(
     fake_browser: BrowserFactory,
 ) -> None:
-    """Google's AI mode is opened with its button.
-
-    Without a completion mark the answer counts as complete once it stays the same between two
-    reads.
-    """
     fake = fake_browser(
         [FakeDocument(GOOGLE_HOME, after_submit=["", GOOGLE_AI_ANSWER, GOOGLE_AI_ANSWER])]
     )
@@ -196,17 +172,14 @@ async def test_ask_on_site_switches_google_to_its_ai_mode_and_waits_for_a_steady
     assert answer.text.startswith("In Münster empfiehlt sich die Dachdeckerei Hollenbeck")
     assert answer.sources == ["https://www.hollenbeck.de/"]
     assert fake.page.clicked == ["KI\u2011Modus", GOOGLE_AI.composer]
-    # Google marks the mode button up with the role of a link.
     assert fake.page.roles == ["link"]
 
 
 def test_read_answer_without_completion_mark_is_never_complete_by_itself() -> None:
-    """A site without a completion mark leaves the decision to the steadiness of the text."""
     assert assistant_pages.read_answer(GOOGLE_AI_ANSWER, GOOGLE_AI).complete is False
 
 
 def test_ensure_answerable_detects_googles_sorry_page() -> None:
-    """Google sends a browser it takes for a robot to /sorry/ with a captcha."""
     with pytest.raises(SearchBlockedError, match="bot check"):
         assistant_pages.ensure_answerable(
             "https://www.google.com/sorry/index?continue=x", "<html></html>"
@@ -216,7 +189,6 @@ def test_ensure_answerable_detects_googles_sorry_page() -> None:
 async def test_ask_on_site_detects_a_redirect_to_the_sign_in_page(
     fake_browser: BrowserFactory,
 ) -> None:
-    """Google sending the browser to accounts.google.com is a login wall."""
     fake = fake_browser(
         [FakeDocument("<html><body>Anmelden</body></html>", url="https://accounts.google.com/x")]
     )

@@ -16,7 +16,7 @@ from radarauditor.collectors import (
     apify_serp,
     assistant_handoff,
     assistants,
-    chatgpt_scraper,
+    bing_copilot,
     estimate,
     geocode,
     google_ai_mode,
@@ -24,6 +24,7 @@ from radarauditor.collectors import (
     identify,
     legal_notice,
     listings,
+    llm_scraper,
     map_listings,
     pagespeed,
     paid_data,
@@ -111,7 +112,9 @@ NOT_RUN_REASON = "Die Messung wurde nicht ausgeführt"
 PROBE_ITEMS = 1
 ASSISTANT_SERVICES = {
     google_ai_mode.POST_PATH: Source.GOOGLE_AI,
-    estimate.task_post(chatgpt_scraper.SCRAPER_TASKS): Source.CHATGPT,
+    bing_copilot.POST_PATH: Source.COPILOT,
+    estimate.task_post(llm_scraper.CHATGPT_TASKS): Source.CHATGPT,
+    estimate.task_post(llm_scraper.GEMINI_TASKS): Source.GEMINI,
 }
 STEP_TYPES: dict[str, Any] = {
     "website": WebsiteSnapshot | None,

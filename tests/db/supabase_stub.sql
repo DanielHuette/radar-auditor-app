@@ -1,10 +1,3 @@
--- What a Supabase project provides before the RadarAuditor migrations run, reduced to what they use.
--- Context: migration tests on a throwaway PostgreSQL; never applied to the real project. | Input: an
--- empty database. | Output: roles anon, authenticated and service_role, schema auth with users, uid()
--- and role() read from request.jwt.claims, schema storage with buckets and objects, and Supabase's
--- default grants on schema public (every new table and function is open to the three roles until a
--- migration revokes it).
-
 do $$
 declare
   v_role text;

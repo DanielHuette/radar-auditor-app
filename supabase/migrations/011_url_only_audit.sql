@@ -1,18 +1,5 @@
--- Audits started with only the website address, each with its own selection of checks.
--- Context: the field app may send just the website; name, city and industry are then identified by
--- the worker at the start of the collect job (JSON-LD, Impressum, footer, Google profile) and written
--- back to customers, locations and keywords. A customer created this way carries the website host as
--- provisional name and an empty city and industry until then; the columns stay NOT NULL, an empty
--- text is the marker the worker looks for. Each audit stores the checks switched off for it; the
--- worker uses only that selection, so an empty one runs every check.
--- | Input: migrations 001-010 (006 for start_field_audit, website_host, require_admin, schema crm). |
--- Output: column audits.disabled_checks with its check, functions link_crm_customer and the new
--- start_field_audit (seven arguments; the six-argument version of 006 is dropped).
--- Every statement is guarded, so running the file twice changes nothing.
-
 alter table public.audits add column if not exists disabled_checks text[] not null default '{}';
 
--- Only catalogue ids such as "a2" or "n13"; null elements are rejected as well.
 alter table public.audits drop constraint if exists audits_disabled_checks_ids;
 alter table public.audits add constraint audits_disabled_checks_ids
   check (cardinality(disabled_checks) = 0
@@ -21,10 +8,6 @@ alter table public.audits add constraint audits_disabled_checks_ids
 comment on column public.audits.disabled_checks is
   'Check ids switched off for this audit; empty means every check runs.';
 
--- Links a customer to the CRM once name and city are known: an existing CRM customer when name and
--- city identify exactly one, else a new one. Answers the CRM customer id, null while the city is empty
--- or the name is still the website host.
--- Called by start_field_audit and by the worker after it identified the city.
 create or replace function public.link_crm_customer(p_customer_id uuid) returns uuid
 language plpgsql security invoker set search_path = public, pg_temp as $$
 declare
@@ -39,7 +22,7 @@ begin
   if v_customer.crm_customer_id is not null then
     return v_customer.crm_customer_id;
   end if;
-  -- Neither a provisional name (the website host) nor an empty city goes to the CRM.
+
   if btrim(v_customer.city) = ''
      or lower(btrim(v_customer.name)) = coalesce(public.website_host(v_customer.website), '') then
     return null;
@@ -107,7 +90,6 @@ begin
   v_disabled_checks := coalesce(
     (select array_agg(distinct c.id order by c.id) from unnest(p_disabled_checks) as c(id)), '{}');
 
-  -- Serialises two starts for the same new website, which would otherwise both create a customer.
   perform pg_advisory_xact_lock(hashtext('field_audit:' || v_host));
 
   select * into v_customer from public.customers c
@@ -118,12 +100,11 @@ begin
   if found then
     v_old_name := btrim(v_customer.name);
     v_old_city := btrim(v_customer.city);
-    -- A correction from the Auswertung: a given name or city replaces a different one that was
-    -- already identified (not the host placeholder or an empty city, which are a first fill).
+
     v_corrected :=
       (v_name <> '' and v_name <> v_old_name and lower(v_old_name) <> v_host)
       or (v_city <> '' and v_city <> v_old_city and v_old_city <> '');
-    -- Given values override stored ones; missing ones keep what is stored.
+
     update public.customers set
       name = coalesce(nullif(v_name, ''), name),
       city = coalesce(nullif(v_city, ''), city),
@@ -131,7 +112,7 @@ begin
     where id = v_customer.id
     returning * into v_customer;
   else
-    -- Without a name the host stands in until the worker identifies the business.
+
     insert into public.customers (name, website, industry, city)
     values (
       coalesce(nullif(v_name, ''), v_host),
@@ -147,8 +128,7 @@ begin
     insert into public.locations (customer_id, name, street, postal_code, city, phone)
     values (v_customer.id, v_customer.name, '', '', v_customer.city, '');
   elsif v_corrected then
-    -- The wrongly identified location takes the corrected name and city and forgets the address,
-    -- phone, Google place and position of the wrong business, so the next run looks it up anew.
+
     update public.locations l set
       name = coalesce(nullif(v_name, ''), l.name),
       city = coalesce(nullif(v_city, ''), l.city),
@@ -168,14 +148,13 @@ begin
       and ((v_name <> '' and lower(btrim(l.name)) = v_host) or btrim(l.city) = '');
   end if;
 
-  -- A corrected city moves the keywords of the old city along, unless the phrase exists there.
   if v_corrected and v_city <> '' and v_city <> v_old_city then
     update public.keywords k set city = v_city
     where k.customer_id = v_customer.id and btrim(k.city) = v_old_city
       and not exists (
         select 1 from public.keywords o
         where o.customer_id = k.customer_id and o.phrase = k.phrase and o.city = v_city);
-    -- The CRM customer created from the wrong identification follows, where nobody changed it.
+
     if v_customer.crm_customer_id is not null then
       update crm.customers cc set
         name = case when btrim(cc.name) = v_old_name then left(btrim(v_customer.name), 200) else cc.name end,
@@ -188,7 +167,6 @@ begin
     where cc.id = v_customer.crm_customer_id;
   end if;
 
-  -- Keywords stored while the city was unknown get it as soon as it is known.
   if btrim(v_customer.city) <> '' then
     update public.keywords k set city = v_customer.city
     where k.customer_id = v_customer.id and btrim(k.city) = ''

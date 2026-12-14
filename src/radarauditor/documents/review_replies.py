@@ -1,17 +1,3 @@
-"""Reply drafts to real unanswered reviews, as a PDF for a business that wants to think it over.
-
-Context: The Auswertung of the app inserts a documents row of kind review_replies with data
-{audit_id} and file_path null; the worker completes it while idle like every document request. The
-reviews come from the raw data of the audit, only those whose missing owner reply is known (read on
-Google Maps in the browser or with access to the profile), at most five, reviews with text first,
-newest first. Claude Code writes the replies with the subscription through the same headless path
-as the analysis (/antworten, may write only antworten.json); the worker checks one reply per review
-and renders templates/report/review_replies.html. Nothing is posted on Google.
-Input: Requested review_replies Document row.
-Output: The completed row with the PDF in bucket documents and the replies in its data, event
-document.issued.
-"""
-
 import json
 import logging
 import shutil
@@ -60,7 +46,6 @@ NO_REPLY_DATA = (
 )
 ALL_ANSWERED = "Jede gelesene Bewertung ist schon beantwortet."
 INVALID_ANSWERS = "Die Antwortentwürfe waren unvollständig"
-# The app shows these; it never names the tool that writes the drafts.
 WRITER_REASONS = {
     ClaudeCodeFailure.NOT_INSTALLED: "Der Schreibdienst ist auf dem Server nicht eingerichtet.",
     ClaudeCodeFailure.NOT_LOGGED_IN: "Der Schreibdienst auf dem Server ist nicht angemeldet.",
@@ -87,8 +72,6 @@ class _Answers(BaseModel):
 
 @dataclass(frozen=True)
 class ReplyItem:
-    """One review with its reply draft, as printed and stored in the data snapshot."""
-
     date: str
     stars: float | None
     review: str
@@ -97,28 +80,16 @@ class ReplyItem:
 
 @dataclass(frozen=True)
 class ReplyPage:
-    """Everything the template prints."""
-
     customer_name: str
     audit_date: datetime
     items: list[ReplyItem]
 
 
 def write_replies(folder: Path, settings: Settings) -> None:
-    """Run /antworten headless on one folder; Claude Code may write only antworten.json.
-
-    Raises:
-        ClaudeCodeError: If Claude Code is missing, not logged in, too slow or fails.
-    """
     run_claude_code(folder, settings, prompt_template=PROMPT_TEMPLATE, output_files=(ANSWERS_FILE,))
 
 
 def replies_html(templates_dir: Path, page: ReplyPage) -> str:
-    """Render the reply page as HTML.
-
-    Raises:
-        RenderError: If the template fails.
-    """
     return render_template(templates_dir / REPORT_TEMPLATE_DIR, TEMPLATE, {"report": page})
 
 
@@ -128,21 +99,6 @@ def build_review_replies(
     settings: Settings,
     writer: ReplyWriter = write_replies,
 ) -> Document:
-    """Write reply drafts to the newest unanswered reviews of an audit and complete the request.
-
-    Args:
-        document: Requested review_replies row with data {audit_id}.
-        repositories: Database and storage access.
-        settings: Work directory, templates, industries and Claude Code settings.
-        writer: Lets Claude Code write antworten.json in a folder; replaced in tests.
-
-    Returns:
-        The completed row.
-
-    Raises:
-        RenderError: With a German reason if audit, reviews, Claude Code or rendering fail.
-        StorageError: If loading, uploading or updating fails.
-    """
     audit = _analysed_audit(document, repositories)
     customer = repositories.customer(document.customer_id)
     picked = _open_reviews(audit, repositories)

@@ -76,8 +76,6 @@ def test_heartbeat_round_trips_as_json() -> None:
             browser_profile=True,
             analysis_available=False,
             analysis_reason="Claude Code ist nicht angemeldet",
-            mail_reading_available=False,
-            mail_reading_reason="Claude Code ist nicht angemeldet",
         ),
     )
 
@@ -93,8 +91,6 @@ def test_heartbeat_round_trips_as_json() -> None:
             "browser_profile": True,
             "analysis_available": False,
             "analysis_reason": "Claude Code ist nicht angemeldet",
-            "mail_reading_available": False,
-            "mail_reading_reason": "Claude Code ist nicht angemeldet",
         },
     }
     assert WorkerHeartbeat.model_validate(dumped) == heartbeat

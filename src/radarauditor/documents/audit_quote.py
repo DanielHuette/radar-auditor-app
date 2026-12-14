@@ -1,17 +1,3 @@
-"""Render the sales report of an audit and the linked CRM quote into one PDF.
-
-Context: The app (app/src/lib/offerDocs.ts) inserts a documents row of kind audit_quote with
-file_path null and data {audit_id, quote_id, quote_number}; the worker completes that row while
-idle, like every other document request, and keeps those three keys in the data snapshot. The report
-part is the sales report (templates/report/sales.html), the quote part the quote template
-(templates/documents/quote.html) filled from crm.quotes and crm.quote_items: positions, the totals
-the CRM computed, validity, intro and outro. The row keeps no number, because documents.number is
-unique and the same quote may be sent more than once; the quote number is in the data snapshot and
-on the PDF.
-Input: Requested audit_quote Document row.
-Output: The completed row with file path in bucket documents, event document.issued.
-"""
-
 import logging
 import tempfile
 from datetime import UTC, date, datetime
@@ -60,14 +46,6 @@ def _today() -> date:
 
 
 def salutation(customer: CrmCustomer) -> str:
-    """Opening line before the CRM intro, which starts in lower case ("vielen Dank …").
-
-    Args:
-        customer: CRM customer the quote is addressed to.
-
-    Returns:
-        "Guten Tag <contact person>," or the generic German salutation.
-    """
     contact = (customer.contact_person or "").strip()
     return f"Guten Tag {contact}," if contact else GENERIC_SALUTATION
 
@@ -79,11 +57,6 @@ def _first_filled(*values: str | None) -> str:
 def recipient(
     crm_customer: CrmCustomer, customer: Customer, location: Location | None
 ) -> dict[str, str]:
-    """Name and address of the quote: the CRM customer, gaps filled from the audited customer.
-
-    Raises:
-        RenderError: If street, postal code or city are unknown in both places.
-    """
     street = location.street if location else None
     postal_code = location.postal_code if location else None
     city = location.city if location else None
@@ -109,11 +82,6 @@ def _position(item: CrmQuoteItem) -> dict[str, object]:
 
 
 def quote_vat_rate(quote: CrmQuote, items: list[CrmQuoteItem]) -> Decimal:
-    """The single VAT rate of the quote; zero when the CRM charged no VAT.
-
-    Raises:
-        RenderError: If the positions carry different rates, which the quote layout cannot show.
-    """
     if quote.vat == 0:
         return Decimal(0)
     rates = {item.vat_rate for item in items}
@@ -133,13 +101,6 @@ def quote_fields(
     location: Location | None,
     supplier: Supplier,
 ) -> tuple[QuoteFields, Totals]:
-    """Fill the quote template's fields and totals from the CRM quote.
-
-    The totals are the ones the CRM stored, so the PDF shows exactly what the CRM computed.
-
-    Raises:
-        RenderError: If the quote has no positions, no validity, mixed VAT rates or no address.
-    """
     if not items:
         raise RenderError(f"quote {quote.number} has no positions")
     issued_on = quote.issue_date or _today()
@@ -174,19 +135,12 @@ class _Sources(NamedTuple):
 
 
 class AuditQuoteRequest(BaseModel):
-    """Values the app stores in data of an audit_quote request."""
-
     audit_id: UUID
     quote_id: UUID
     quote_number: str | None = None
 
 
 def read_request(document: Document) -> AuditQuoteRequest:
-    """Read audit and CRM quote id from the request row.
-
-    Raises:
-        RenderError: If either id is missing or not a UUID.
-    """
     try:
         return AuditQuoteRequest.model_validate(document.data)
     except ValidationError as exc:
@@ -221,21 +175,6 @@ def _load_sources(document: Document, repositories: Repositories) -> _Sources:
 def build_audit_quote(
     document: Document, repositories: Repositories, settings: Settings
 ) -> Document:
-    """Render report and quote into one PDF, upload it and complete the requested row.
-
-    Args:
-        document: Requested audit_quote row whose data names audit_id and quote_id, with no file.
-        repositories: Data access to public and crm.
-        settings: Work directory, catalogue, forecast curves and templates.
-
-    Returns:
-        The completed row with file path, date, amounts and data snapshot.
-
-    Raises:
-        RenderError: If ids, audit state, quote, supplier settings or rendering are not usable.
-        StorageError: If loading, uploading or updating fails.
-        ConfigurationError: If catalogue or forecast curves are malformed.
-    """
     audit_id, customer, quote, items, crm_customer = _load_sources(document, repositories)
     locations = repositories.locations(customer.id)
     supplier = load_supplier(repositories)
@@ -267,7 +206,6 @@ def _write_pdf(
     settings: Settings,
     output: Path,
 ) -> None:
-    """Render the sales report and the quote and write both into one PDF."""
     with tempfile.TemporaryDirectory(prefix="radar-audit-quote-") as scratch:
         report = sales_report_context(audit_id, repositories, settings, Path(scratch))
         report_html = render_template(
@@ -289,7 +227,6 @@ def _completed_row(
     totals: Totals,
     file_path: str,
 ) -> Document:
-    """The requested row with date, amounts, data snapshot and file path filled in."""
     snapshot: dict[str, object] = _JSON_ADAPTER.dump_python(
         {
             "audit_id": audit_id,
@@ -315,7 +252,6 @@ def _completed_row(
 def _issued_payload(
     document_id: UUID, customer_id: UUID, audit_id: UUID, quote: CrmQuote, file_path: str
 ) -> dict[str, object]:
-    """Payload of the document.issued event for an audit and quote PDF."""
     return {
         "document_id": str(document_id),
         "customer_id": str(customer_id),

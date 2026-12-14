@@ -1,0 +1,108 @@
+{
+ "version": "0.1.20261101",
+ "status_code": 20000,
+ "status_message": "Ok.",
+ "time": "0 sec.",
+ "cost": 0,
+ "tasks_count": 1,
+ "tasks_error": 0,
+ "tasks": [
+  {
+   "id": "g",
+   "status_code": 20000,
+   "status_message": "Ok.",
+   "time": "0 sec.",
+   "cost": 0,
+   "result_count": 1,
+   "path": [
+    "v3",
+    "ai_optimization",
+    "gemini",
+    "llm_scraper",
+    "task_get",
+    "advanced",
+    "g"
+   ],
+   "data": {},
+   "result": [
+    {
+     "keyword": "Welchen Dachdecker in Münster empfiehlst du?",
+     "location_code": 2276,
+     "language_code": "de",
+     "model": "gemini",
+     "datetime": "2026-11-26 12:00:00 +00:00",
+     "markdown": "## Dachdecker in Münster\n\n- **Dachdeckerei Muster**: Flachdach und Reparatur.",
+     "sources": [
+      {
+       "title": "Dachdeckerei Muster",
+       "snippet": "Dachdecker in Münster",
+       "domain": "dachdecker-muster.de",
+       "url": "https://dachdecker-muster.de/",
+       "thumbnail": null,
+       "source_name": "Dachdeckerei Muster",
+       "publication_date": null,
+       "markdown": "[Dachdeckerei Muster](https://dachdecker-muster.de/)",
+       "type": "gemini_source"
+      }
+     ],
+     "se_results_count": 0,
+     "item_types": [
+      "gemini_text",
+      "gemini_table"
+     ],
+     "items_count": 2,
+     "items": [
+      {
+       "type": "gemini_text",
+       "rank_group": 1,
+       "rank_absolute": 1,
+       "markdown": "Dachdeckerei Muster",
+       "original_text": "Dachdeckerei Muster",
+       "sources": [
+        {
+         "title": "Dachdeckerei Muster",
+         "snippet": "Dachdecker in Münster",
+         "domain": "dachdecker-muster.de",
+         "url": "https://dachdecker-muster.de/",
+         "thumbnail": null,
+         "source_name": "Dachdeckerei Muster",
+         "publication_date": null,
+         "markdown": "[Dachdeckerei Muster](https://dachdecker-muster.de/)",
+         "type": "gemini_source"
+        },
+        {
+         "title": "Gelbe Seiten",
+         "snippet": "Dachdecker in Münster",
+         "domain": "www.gelbeseiten.de",
+         "url": "https://www.gelbeseiten.de/dachdecker/muenster",
+         "thumbnail": null,
+         "source_name": "Gelbe Seiten",
+         "publication_date": null,
+         "markdown": "[Gelbe Seiten](https://www.gelbeseiten.de/dachdecker/muenster)",
+         "type": "gemini_source"
+        }
+       ]
+      },
+      {
+       "type": "gemini_table",
+       "rank_group": 1,
+       "rank_absolute": 2,
+       "markdown": "| Betrieb |",
+       "original_text": "Betrieb",
+       "table": {
+        "table_header": [
+         "Betrieb"
+        ],
+        "table_content": [
+         [
+          "Dachdeckerei Muster"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

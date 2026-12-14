@@ -1,10 +1,3 @@
-"""Tests for the PDF of reply drafts to unanswered reviews ("lass mich überlegen").
-
-Context: Supabase is a MagicMock, Claude Code a fake runner that writes antworten.json; WeasyPrint
-renders a real PDF. | Input: An analysed audit with reviews read in the browser.
-| Output: Assertions.
-"""
-
 import json
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -119,15 +112,11 @@ def replies_settings(report_settings: Settings) -> Settings:
 
 
 class FakeWriter:
-    """Stands in for Claude Code: records the folder and writes antworten.json."""
-
     def __init__(self, replies: object | None = None) -> None:
-        """Keep the answer to write; None writes one reply per review."""
         self.replies = replies
         self.seen: dict[str, object] = {}
 
     def __call__(self, folder: Path, settings: Settings) -> None:
-        """Read the hand-off files and write antworten.json."""
         reviews = json.loads((folder / "bewertungen.json").read_text(encoding="utf-8"))
         self.seen = {
             "reviews": reviews,

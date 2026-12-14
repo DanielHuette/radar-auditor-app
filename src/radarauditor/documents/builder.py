@@ -1,29 +1,3 @@
-"""Fill a document template, render it and store the snapshot.
-
-Context: Quotes, service descriptions, contracts and proofs of service of the RadarAuditor; invoices
-are written by the CRM.
-Input: DocumentKind and data.
-Output: Document row with file path.
-
-Supplier data come from the settings table, key "supplier", a JSON object with the required keys
-name, street, postal_code, city, email, iban, bic, bank_name and at least one of tax_number or
-vat_id; optional keys are owner, phone, small_business (default false) and payment_terms_days
-(default 14).
-
-Keys of `data` per kind; customer_name, customer_street, customer_postal_code and customer_city
-default to the customer and its first location, note is optional everywhere:
-- quote: positions [{description, quantity (default 1), unit_net}], optional vat_rate (default 19),
-  small_business and valid_until (default 14 days).
-- service_description: packages [{name, items, optional net_price, recurrence: once | monthly}],
-  optional offer, start_date and agreed_services [text].
-- contract: start_date, monthly_fee_net, optional setup_fee_net, packages, minimum_term_months
-  (default 0) and notice_period_months (default 1).
-- proof_of_service: month (YYYY-MM) or period (free text such as "Q3 2026"), activities [text].
-
-A document requested by the app already has a row; build_document(request=row) fills that row
-instead of inserting one.
-"""
-
 import logging
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
@@ -64,8 +38,6 @@ def _cents(value: Decimal) -> Decimal:
 
 
 class Supplier(BaseModel):
-    """The issuing business as stored in settings key "supplier"."""
-
     name: str = Field(min_length=1)
     owner: str | None = None
     street: str = Field(min_length=1)
@@ -89,21 +61,16 @@ class Supplier(BaseModel):
 
 
 class Position(BaseModel):
-    """One line of a quote."""
-
     description: str = Field(min_length=1)
     quantity: Decimal = Decimal(1)
     unit_net: Decimal
 
     @property
     def net(self) -> Decimal:
-        """Quantity times unit price, rounded to cents."""
         return _cents(self.quantity * self.unit_net)
 
 
 class Totals(BaseModel):
-    """Net, VAT and gross of a priced document."""
-
     net: Decimal
     vat_rate: Decimal
     vat: Decimal
@@ -111,8 +78,6 @@ class Totals(BaseModel):
 
 
 class Package(BaseModel):
-    """One service package of the service description or contract."""
-
     name: str = Field(min_length=1)
     items: list[str] = Field(min_length=1)
     net_price: Decimal | None = None
@@ -120,8 +85,6 @@ class Package(BaseModel):
 
 
 class CommonFields(BaseModel):
-    """Fields every document shows."""
-
     supplier: Supplier
     customer_name: str = Field(min_length=1)
     customer_street: str = Field(min_length=1)
@@ -133,15 +96,12 @@ class CommonFields(BaseModel):
 
 
 class PricedFields(CommonFields):
-    """Documents with positions and VAT."""
-
     positions: list[Position] = Field(min_length=1)
     vat_rate: Decimal = DEFAULT_VAT_RATE
     small_business: bool = False
 
     @property
     def totals(self) -> Totals:
-        """Sum of positions; small businesses charge no VAT (§ 19 UStG)."""
         net = sum((position.net for position in self.positions), Decimal(0))
         rate = Decimal(0) if self.small_business else self.vat_rate
         vat = _cents(net * rate / HUNDRED)
@@ -149,8 +109,6 @@ class PricedFields(CommonFields):
 
 
 class QuoteFields(PricedFields):
-    """Quote with a validity date; salutation, intro and outro replace the standard sentences."""
-
     valid_until: date
     salutation: str | None = None
     intro: str | None = None
@@ -158,8 +116,6 @@ class QuoteFields(PricedFields):
 
 
 class ServiceDescriptionFields(CommonFields):
-    """Service description with its packages and the services agreed with this customer."""
-
     packages: list[Package] = Field(min_length=1)
     offer: str | None = None
     start_date: date | None = None
@@ -167,8 +123,6 @@ class ServiceDescriptionFields(CommonFields):
 
 
 class ContractFields(CommonFields):
-    """Service contract."""
-
     start_date: date
     monthly_fee_net: Decimal = Field(gt=0)
     setup_fee_net: Decimal = Decimal(0)
@@ -178,13 +132,10 @@ class ContractFields(CommonFields):
 
     @property
     def liability_cap(self) -> Decimal:
-        """Liability is capped at the net fees of one year."""
         return _cents(self.monthly_fee_net * MONTHS_PER_YEAR)
 
 
 class ProofOfServiceFields(CommonFields):
-    """Proof of the work done in a month or another period."""
-
     month: str | None = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
     period: str | None = None
     activities: list[str] = Field(min_length=1)
@@ -202,20 +153,6 @@ def render_pdf(
     output: Path,
     templates_dir: Path = DEFAULT_TEMPLATES_DIR,
 ) -> Path:
-    """Render a Jinja2 template to PDF with WeasyPrint.
-
-    Args:
-        template_name: File in templates/documents, e.g. "quote.html".
-        context: Values the template reads.
-        output: Target PDF path.
-        templates_dir: Root template folder holding documents/.
-
-    Returns:
-        The output path.
-
-    Raises:
-        RenderError: If the template fails or the file cannot be written.
-    """
     html = render_template(templates_dir / TEMPLATE_DIR, template_name, context)
     return write_pdf(html, output)
 
@@ -225,11 +162,6 @@ def _today() -> date:
 
 
 def load_supplier(repositories: Repositories) -> Supplier:
-    """Read the supplier from settings key "supplier".
-
-    Raises:
-        RenderError: If the setting is missing or lacks required keys.
-    """
     value = repositories.settings_value(SUPPLIER_SETTING)
     if not isinstance(value, dict):
         raise RenderError(f"settings key {SUPPLIER_SETTING!r} is missing or not an object")
@@ -269,8 +201,6 @@ def _parse[Model: BaseModel](model: type[Model], fields: dict[str, object], kind
 
 
 class PreparedDocument(NamedTuple):
-    """Validated fields of one document, ready to render."""
-
     fields: CommonFields
     totals: Totals | None
 
@@ -301,7 +231,6 @@ def _snapshot(fields: CommonFields, totals: Totals | None) -> dict[str, object]:
 
 
 def document_file_name(kind: DocumentKind, number: str | None, issued_on: date) -> str:
-    """File name <kind>_<number or date>.pdf with storage-safe characters."""
     return f"{kind.value}_{filename_slug(number) if number else issued_on.isoformat()}.pdf"
 
 
@@ -314,24 +243,6 @@ def build_document(
     *,
     request: Document | None = None,
 ) -> Document:
-    """Validate data for the kind, render the PDF, upload it, insert or complete the row.
-
-    Args:
-        kind: Document kind; audit_quote has its own builder in documents/audit_quote.py.
-        customer_id: Recipient.
-        data: Kind-specific fields as described in the module docstring.
-        repositories: Data access.
-        settings: Work directory and template folder.
-        request: Row the app inserted for this document; it is completed instead of inserting
-            a new row, and keeps its id.
-
-    Returns:
-        The inserted or completed document row.
-
-    Raises:
-        RenderError: If data or supplier settings are incomplete or rendering fails.
-        StorageError: If loading, uploading or inserting fails.
-    """
     customer = repositories.customer(customer_id)
     supplier = load_supplier(repositories)
     base = _base_fields(data, customer, repositories, supplier, _today())
@@ -368,7 +279,6 @@ def _document_row(
     prepared: PreparedDocument,
     file_path: str,
 ) -> Document:
-    """Row of the rendered document with amounts, data snapshot and storage path."""
     fields, totals = prepared
     return Document(
         id=document_id,

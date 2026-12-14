@@ -1,0 +1,545 @@
+areas:
+- id: barrierefreiheit
+  name: Barrierefreiheit
+  weight: '40'
+  checks:
+  - id: q1
+    name: Text hebt sich genug vom Hintergrund ab
+    why: Schwacher Kontrast macht Text für Menschen mit Sehschwäche, ältere Besucher und alle im Sonnenlicht am Handy unlesbar. Verlangt ist ein Kontrastverhältnis von mindestens 4,5 zu 1, bei großer Schrift 3 zu 1.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#contrast-minimum
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      rules: color-contrast
+      partial_max_page_share: 0.2
+    customer_question: Können alle Besucher Ihre Texte lesen, auch mit schwächeren Augen oder in der Sonne?
+    customer_impact: Wer Text nicht lesen kann, ruft nicht an und kauft nicht; seit Juni 2025 kann zu schwacher Kontrast bei Angeboten an Verbraucher auch ein Verstoß gegen das Barrierefreiheitsgesetz sein.
+    action: "Textfarbe oder Hintergrund dunkler oder heller stellen, bis normaler Text ein Kontrastverhältnis von mindestens 4,5 zu 1 hat, großer Text mindestens 3 zu 1."
+  - id: q2
+    name: Bilder haben einen beschreibenden Text
+    why: Blinde und sehbehinderte Besucher lassen sich Seiten vorlesen. Ein Bild ohne Bildtext bleibt für sie stumm oder wird als Dateiname vorgelesen.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#non-text-content
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      rules: image-alt,input-image-alt,role-img-alt,svg-img-alt,area-alt,object-alt
+      partial_max_page_share: 0.2
+    customer_question: Erfahren Besucher, die sich die Seite vorlesen lassen, was auf Ihren Bildern zu sehen ist?
+    customer_impact: Ohne Bildtexte verpassen vorlesende Besucher Ihre Leistungen, Fotos und Schaltflächen aus Bildern.
+    action: "Jedem Bild, das etwas zeigt, einen Bildtext geben, der sagt, was zu sehen ist; reinen Schmuckbildern einen leeren Bildtext."
+  - id: q3
+    name: Eingabefelder sind beschriftet
+    why: Ein Feld ohne Beschriftung wird beim Vorlesen nur als „Eingabefeld“ angesagt. Der Besucher weiß nicht, was er eintragen soll.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#info-and-relationships
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      rules: label,select-name,input-button-name,label-title-only,aria-input-field-name,aria-toggle-field-name
+      partial_max_page_share: 0.2
+    customer_question: Wissen alle Besucher bei jedem Feld Ihrer Formulare, was einzutragen ist?
+    customer_impact: Unbeschriftete Felder führen zu abgebrochenen Anfragen und Bestellungen.
+    action: "Jedem Eingabefeld eine sichtbare Beschriftung geben, die im Seitencode mit dem Feld verbunden ist."
+  - id: q4
+    name: Die Sprache der Seite ist angegeben
+    why: Vorleseprogramme wählen nach der angegebenen Sprache die Aussprache. Fehlt sie, klingt deutscher Text wie Kauderwelsch.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#language-of-page
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      rules: html-has-lang,html-lang-valid,valid-lang,html-xml-lang-mismatch
+      partial_max_page_share: 0.2
+    customer_question: Wird Ihre Seite beim Vorlesen in der richtigen Sprache ausgesprochen?
+    customer_impact: Falsche Aussprache macht die ganze Seite für vorlesende Besucher unverständlich.
+    action: "Im Seitencode die Sprache der Seite angeben, für deutsche Seiten „de“."
+  - id: q5
+    name: Überschriften gliedern die Seite
+    why: Besucher, die sich vorlesen lassen, springen von Überschrift zu Überschrift. Fehlende oder durcheinander gestufte Überschriften nehmen ihnen die Orientierung.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#info-and-relationships
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      rules: heading-order,page-has-heading-one,empty-heading
+      partial_max_page_share: 0.2
+    customer_question: Finden sich Besucher auf Ihrer Seite über die Überschriften zurecht?
+    customer_impact: Ohne klare Gliederung finden vorlesende Besucher Leistungen und Kontakt nicht.
+    action: "Genau eine Hauptüberschrift je Seite setzen und Zwischenüberschriften ohne Sprünge in der Rangfolge ordnen."
+  - id: q6
+    name: Links und Schaltflächen haben einen Namen
+    why: Ein Link oder eine Schaltfläche nur aus einem Symbol ohne Namen wird beim Vorlesen als „Link“ oder „Schaltfläche“ ohne Ziel angesagt.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#name-role-value
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      rules: link-name,button-name,frame-title
+      partial_max_page_share: 0.2
+    customer_question: Wissen alle Besucher, wohin ein Link oder was eine Schaltfläche führt?
+    customer_impact: Namenlose Symbole wie Telefon, Menü oder Warenkorb sind für vorlesende Besucher nicht bedienbar.
+    action: "Jedem Link und jeder Schaltfläche einen Namen geben, auch wenn sie nur ein Symbol zeigen, etwa „Menü öffnen“ oder „Anrufen“."
+  - id: q7
+    name: Der Seitencode verrät Hilfsprogrammen keine falschen Rollen
+    why: Vorleseprogramme und Sprachsteuerung lesen aus dem Seitencode, was ein Element ist und kann. Falsche Angaben dort machen Elemente unbedienbar. Geprüft werden alle weiteren Regeln von axe-core für die Stufen A und AA.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#name-role-value
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      rules: rest
+      partial_max_page_share: 0.2
+    customer_question: Funktioniert Ihre Seite mit Vorleseprogrammen und Sprachsteuerung ohne technische Fehler?
+    customer_impact: Technische Fehler im Seitencode sperren Besucher mit Hilfsprogrammen aus, ohne dass Sie es sehen.
+    action: "Die gemeldeten Stellen im Seitencode korrigieren, damit Vorleseprogramme Elemente richtig erkennen."
+  - id: q8
+    name: Alles lässt sich mit der Tastatur erreichen
+    why: Wer keine Maus nutzen kann, bewegt sich mit der Tabulatortaste durch die Seite. Was so nicht erreichbar ist, ist für ihn nicht da.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#keyboard
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      partial_max_elements: 2
+    customer_question: Können Besucher ohne Maus jeden Link, jede Schaltfläche und jedes Feld erreichen?
+    customer_impact: Nicht erreichbare Menüs, Knöpfe oder Formulare schließen Besucher mit Bewegungseinschränkung aus.
+    action: "Klickbare Elemente als echte Links oder Schaltflächen bauen, damit sie mit der Tabulatortaste erreichbar sind."
+  - id: q9
+    name: Die Tastatur bleibt nirgends hängen
+    why: Bleibt der Tastaturfokus in einem Element gefangen, etwa in einem eingebetteten Kalender oder einer Karte, kommt der Besucher ohne Maus nicht mehr weiter.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#no-keyboard-trap
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds: {}
+    customer_question: Kommen Besucher ohne Maus überall wieder heraus?
+    customer_impact: Eine Tastaturfalle beendet den Besuch sofort.
+    action: "Die genannte Stelle so ändern, dass man sie mit der Tabulatortaste auch wieder verlassen kann."
+  - id: q10
+    name: Man sieht, wo man mit der Tastatur gerade ist
+    why: Wer mit der Tastatur arbeitet, muss sehen, welches Element gerade ausgewählt ist. Viele Seiten blenden diese Markierung aus gestalterischen Gründen aus.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#focus-visible
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      passed_max_share: 0.05
+      partial_max_share: 0.25
+    customer_question: Sehen Besucher ohne Maus, wo sie sich auf Ihrer Seite gerade befinden?
+    customer_impact: Ohne sichtbare Markierung klicken Tastaturnutzer blind und brechen ab.
+    action: "Für ausgewählte Links und Schaltflächen eine deutlich sichtbare Markierung einstellen, etwa einen Rahmen."
+  - id: q11
+    name: Die Seite passt auch auf sehr schmale Bildschirme
+    why: Bei 320 Bildpunkten Breite, so schmal wie ein kleines Handy oder eine stark vergrößerte Ansicht, darf kein seitliches Verschieben nötig sein. Sonst muss man jede Zeile hin und her schieben.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#reflow
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      width_px: 320
+      tolerance_px: 1
+      partial_max_page_share: 0.2
+    customer_question: Lässt sich Ihre Seite auf kleinen Handys lesen, ohne seitlich zu schieben?
+    customer_impact: Seitliches Schieben macht das Lesen mühsam; viele Besucher geben auf.
+    action: "Feste Breiten durch flexible ersetzen, damit sich die Seite bei 320 Bildpunkten Breite ohne seitliches Schieben lesen lässt."
+  - id: q12
+    name: Bei doppelter Vergrößerung geht nichts verloren
+    why: Menschen mit Sehschwäche vergrößern die Seite im Browser auf 200 Prozent. Dabei dürfen keine Inhalte abgeschnitten oder nur seitlich verschiebbar sein.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#resize-text
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      width_px: 683
+      tolerance_px: 1
+      partial_max_page_share: 0.2
+    customer_question: Bleibt Ihre Seite vollständig, wenn Besucher sie auf doppelte Größe vergrößern?
+    customer_impact: Abgeschnittene Inhalte bei Vergrößerung sperren gerade ältere Kunden aus.
+    action: "Feste Größen so ändern, dass bei doppelter Vergrößerung nichts abgeschnitten wird und nichts übersteht."
+  - id: q13
+    name: Größere Text- und Zeilenabstände schneiden nichts ab
+    why: Menschen mit Leseschwäche stellen größere Abstände zwischen Zeilen, Wörtern und Buchstaben ein. Dabei darf kein Text abgeschnitten werden.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#text-spacing
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      partial_max_elements: 3
+    customer_question: Bleibt Ihr Text vollständig lesbar, wenn Besucher die Abstände vergrößern?
+    customer_impact: Abgeschnittener Text verbirgt Preise, Leistungen oder Kontaktdaten.
+    action: "Feste Höhen bei Textkästen entfernen, damit Text bei größeren Abständen nicht abgeschnitten wird."
+  - id: q14
+    name: Schaltflächen am Handy sind groß genug zum Antippen
+    why: Ziele zum Antippen müssen mindestens 24 mal 24 Bildpunkte groß sein oder genug Abstand zum Nachbarn haben, damit man nicht daneben tippt.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#target-size-minimum
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      rules: target-size
+      min_size_px: 24
+      partial_max_share: 0.1
+    customer_question: Treffen Besucher am Handy Ihre Schaltflächen und Links beim ersten Versuch?
+    customer_impact: Wer daneben tippt, landet auf der falschen Seite oder gibt auf.
+    action: "Schaltflächen und Links am Handy auf mindestens 24 mal 24 Bildpunkte vergrößern oder weiter auseinander setzen."
+  - id: q15
+    name: Text auf Bildern und Farbverläufen ist lesbar
+    why: Über Fotos oder Verläufen kann ein Prüfprogramm den Kontrast nicht aus dem Seitencode ablesen. Gemessen wird deshalb im Bildschirmfoto.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#contrast-minimum
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      normal_ratio: 4.5
+      large_ratio: 3.0
+      large_px: 24
+      large_bold_px: 18.66
+      min_background_share: 0.2
+    customer_question: Lassen sich Texte über Ihren Fotos gut lesen?
+    customer_impact: Überschriften auf Fotos sind oft der erste Eindruck; sind sie unlesbar, geht die Botschaft verloren.
+    action: "Text auf Bildern mit einer abgedunkelten oder aufgehellten Fläche hinterlegen oder neben das Bild setzen."
+  - id: q16
+    name: Videos haben Untertitel
+    why: Gehörlose und Besucher ohne Ton verstehen ein Video nur mit Untertiteln.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#captions-prerecorded
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds: {}
+    customer_question: Verstehen Besucher Ihre Videos auch ohne Ton?
+    customer_impact: Ohne Untertitel erreicht ein Video gehörlose Besucher und alle, die im Bus ohne Ton schauen, nicht.
+    action: "Für eigene Videos Untertitel anlegen und einschaltbar machen."
+  - id: q17
+    name: Bildtexte beschreiben, was auf dem Bild zu sehen ist
+    why: Ein Bildtext wie „Bild1“ oder eine Aufzählung von Suchbegriffen ist zwar vorhanden, hilft aber niemandem. Beurteilt wird, ob der Text zum Bild passt.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#non-text-content
+    measurement: claude
+    requires_paid: false
+    requires_access: false
+    quick_check: false
+    thresholds: {}
+    customer_question: Sagen Ihre Bildtexte wirklich, was zu sehen ist?
+    customer_impact: Unpassende Bildtexte verwirren vorlesende Besucher statt ihnen zu helfen.
+    action: "Die genannten Bildtexte so umschreiben, dass sie sagen, was zu sehen ist oder wozu das Bild dient."
+  - id: q18
+    name: Linktexte sind auch allein verständlich
+    why: Vorleseprogramme zeigen auf Wunsch alle Links als Liste. Zehnmal „hier klicken“ oder „mehr“ sagt dann nichts über das Ziel.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#link-purpose-in-context
+    measurement: claude
+    requires_paid: false
+    requires_access: false
+    quick_check: false
+    thresholds: {}
+    customer_question: Sagt jeder Link, wohin er führt?
+    customer_impact: Unklare Links kosten Klicks auf Ihre wichtigen Seiten.
+    action: "Linktexte wie „hier“ oder „mehr“ durch Texte ersetzen, die das Ziel nennen, etwa „Preise für Malerarbeiten“."
+  - id: q19
+    name: Die Reihenfolge mit der Tastatur ist logisch
+    why: Springt die Auswahl mit der Tabulatortaste kreuz und quer über die Seite, verlieren Tastaturnutzer den Überblick.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#focus-order
+    measurement: claude
+    requires_paid: false
+    requires_access: false
+    quick_check: false
+    thresholds: {}
+    customer_question: Folgt die Tastatur der Reihenfolge, in der man die Seite liest?
+    customer_impact: Eine sprunghafte Reihenfolge macht Formulare und Menüs ohne Maus kaum bedienbar.
+    action: "Die Reihenfolge im Seitencode an die sichtbare Reihenfolge angleichen: Menü, Inhalt, Fuß."
+  - id: q20
+    name: Formularbeschriftungen sind verständlich
+    why: Eine Beschriftung muss sagen, was in welcher Form einzutragen ist, etwa „Telefon für Rückruf“ statt „Feld 3“.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#labels-or-instructions
+    measurement: claude
+    requires_paid: false
+    requires_access: false
+    quick_check: false
+    thresholds: {}
+    customer_question: Verstehen Besucher sofort, was in Ihre Formularfelder gehört?
+    customer_impact: Unklare Felder führen zu falschen Angaben und abgebrochenen Anfragen.
+    action: "Beschriftungen so formulieren, dass sie sagen, was einzutragen ist und in welcher Form, und Pflichtfelder kennzeichnen."
+  - id: q21
+    name: Formulare melden Fehler verständlich
+    why: Bei einem vergessenen Pflichtfeld muss das Formular sagen, welches Feld fehlt und was zu tun ist, auch beim Vorlesen. Das prüft Daniel von Hand, weil dafür Formulare ausgefüllt werden müssen.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#error-identification
+    measurement: daniel
+    requires_paid: false
+    requires_access: false
+    quick_check: false
+    thresholds: {}
+    customer_question: Hilft Ihr Formular weiter, wenn etwas fehlt oder falsch ist?
+    customer_impact: Wer nicht erfährt, was fehlt, schickt keine Anfrage ab.
+    action: "Fehlermeldungen beim Feld anzeigen und darin sagen, was fehlt oder falsch ist."
+  - id: q22
+    name: Startseite und Kontakt funktionieren mit einem Vorleseprogramm
+    why: Ein Durchgang mit dem kostenlosen Vorleseprogramm NVDA zeigt, ob ein blinder Besucher Leistungen und Kontakt findet. Das prüft Daniel von Hand.
+    provider: website
+    kind: kriterium
+    source: https://www.w3.org/TR/WCAG22/#name-role-value
+    measurement: daniel
+    requires_paid: false
+    requires_access: false
+    quick_check: false
+    thresholds: {}
+    customer_question: Kann ein blinder Besucher Sie über Ihre Seite erreichen?
+    customer_impact: Funktioniert der Weg zum Kontakt nicht, gehen diese Kunden verloren.
+    action: "Die Stellen beheben, an denen das Vorleseprogramm nicht weiterkam, und den Weg zu Kontakt und Leistungen erneut prüfen."
+- id: pflichtangaben
+  name: Pflichtangaben
+  weight: '15'
+  checks:
+  - id: r1
+    name: Ein Impressum ist vorhanden
+    why: Wer geschäftsmäßig eine Webseite betreibt, muss Name, Anschrift und Kontaktwege angeben. Ein fehlendes Impressum ist ein häufiger Abmahngrund. Geprüft wird nur, ob es da ist, nicht ob jede Angabe stimmt.
+    provider: website
+    kind: kriterium
+    source: https://www.gesetze-im-internet.de/ddg/__5.html
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds: {}
+    customer_question: Hat Ihre Seite ein Impressum?
+    customer_impact: Ein fehlendes Impressum kann eine kostenpflichtige Abmahnung auslösen.
+    action: "Ein Impressum mit Name, Anschrift und Kontaktwegen anlegen."
+  - id: r2
+    name: Das Impressum ist von jeder Seite erreichbar
+    why: Das Impressum muss leicht erkennbar und unmittelbar erreichbar sein. Üblich und sicher ist ein Link im Fuß jeder Seite.
+    provider: website
+    kind: kriterium
+    source: https://www.gesetze-im-internet.de/ddg/__5.html
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      partial_max_page_share: 0.1
+    customer_question: Kommt man von jeder Seite mit einem Klick zum Impressum?
+    customer_impact: Ein Impressum, das nur über Umwege erreichbar ist, gilt als nicht leicht erreichbar.
+    action: "Im Fuß jeder Seite einen Link „Impressum“ einfügen."
+  - id: r3
+    name: Eine Datenschutzerklärung ist vorhanden und verlinkt
+    why: Wer Daten von Besuchern verarbeitet, etwa über Formulare, Kontaktmails oder Zugriffsdaten des Servers, muss darüber informieren. Geprüft wird nur, ob die Erklärung da und verlinkt ist.
+    provider: website
+    kind: kriterium
+    source: https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:32016R0679
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      partial_max_page_share: 0.1
+    customer_question: Gibt es auf jeder Seite einen Link zu Ihrer Datenschutzerklärung?
+    customer_impact: Eine fehlende Datenschutzerklärung ist ein häufiger Abmahngrund und kann ein Bußgeld der Datenschutzaufsicht nach sich ziehen.
+    action: "Eine Datenschutzerklärung anlegen und im Fuß jeder Seite verlinken."
+  - id: r4
+    name: Vor der Einwilligung werden keine Werbe- oder Statistik-Cookies gesetzt
+    why: Cookies und ähnliche Speicherungen, die nicht unbedingt nötig sind, etwa für Statistik oder Werbung, dürfen erst nach Einwilligung gesetzt werden. Gemessen wird beim ersten Aufruf der Startseite ohne Klick.
+    provider: website
+    kind: kriterium
+    source: https://www.gesetze-im-internet.de/ttdsg/__25.html
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds: {}
+    customer_question: Setzt Ihre Seite Statistik- oder Werbe-Cookies erst, nachdem der Besucher zugestimmt hat?
+    customer_impact: Cookies ohne Einwilligung sind ein Abmahn- und Bußgeldrisiko.
+    action: "Statistik- und Werbedienste erst nach Zustimmung im Cookie-Fenster laden; das Cookie-Werkzeug entsprechend einstellen."
+  - id: r5
+    name: Die Seite nennt die geltenden Gesetze
+    why: Seit dem 14. Mai 2024 heißt das Telemediengesetz Digitale-Dienste-Gesetz und das Telekommunikation-Telemedien-Datenschutz-Gesetz heißt Telekommunikation-Digitale-Dienste-Datenschutz-Gesetz. Gemessen wird, ob eine Seite nur noch die alten Namen nennt; das zeigt meist ein Impressum oder eine Datenschutzerklärung, die seitdem nicht überarbeitet wurde.
+    provider: website
+    kind: kriterium
+    source: https://www.gesetze-im-internet.de/ddg/__5.html
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds: {}
+    customer_question: Wurden Impressum und Datenschutzerklärung seit Mai 2024 überarbeitet?
+    customer_impact: Veraltete Rechtstexte wirken ungepflegt und können weitere veraltete Angaben enthalten.
+    action: "Impressum und Datenschutzerklärung überarbeiten: „§ 5 TMG“ durch „§ 5 DDG“ und „TTDSG“ durch „TDDDG“ ersetzen und die übrigen Angaben dabei mit prüfen."
+- id: aufbau
+  name: Aufbau der Startseite
+  weight: '15'
+  checks:
+  - id: s1
+    name: Das Logo oben links führt auf jeder Seite zur Startseite
+    why: Besucher erwarten, über das Logo oben links jederzeit zur Startseite zurückzukommen. Gemessen wird auf jeder Unterseite, ob oben im linken Drittel ein Link zur Startseite liegt.
+    provider: website
+    kind: kriterium
+    source: https://www.nngroup.com/articles/homepage-design-principles/
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: false
+    thresholds:
+      partial_max_page_share: 0.1
+    customer_question: Kommt man von jeder Seite über das Logo zurück zur Startseite?
+    customer_impact: Wer sich verläuft und nicht zurückfindet, verlässt die Seite.
+    action: "Das Logo auf jeder Seite oben links als Link zur Startseite setzen."
+  - id: s2
+    name: Das Hauptmenü ist oben sofort zu sehen
+    why: Besucher suchen das Menü oben auf der Seite. Gemessen wird auf der Startseite am Computer und am Handy, ob oben neben dem Logo mindestens ein weiterer Link oder ein Menüknopf zu sehen ist.
+    provider: website
+    kind: kriterium
+    source: https://www.nngroup.com/articles/homepage-design-principles/
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      min_top_links: 2
+    customer_question: Findet ein Besucher Ihr Menü auf den ersten Blick, am Computer und am Handy?
+    customer_impact: Ohne sichtbares Menü finden Besucher Leistungen und Kontakt nicht.
+    action: "Das Hauptmenü oben auf der Seite zeigen, am Handy als sichtbaren Menüknopf."
+  - id: s3
+    name: Beim Öffnen verdeckt keine Einblendung den Inhalt
+    why: Werbefenster und Begrüßungsfenster, die beim Öffnen den Inhalt verdecken, stören und werden von Google als aufdringlich eingestuft. Ausgenommen sind gesetzlich nötige Fenster wie die Cookie-Abfrage. Gemessen wird auf der Startseite, ob ein festes Fenster mehr als die Hälfte des Bildschirms verdeckt.
+    provider: website
+    kind: kriterium
+    source: https://developers.google.com/search/docs/appearance/avoid-intrusive-interstitials
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      max_cover_share: 0.5
+    customer_question: Sieht ein Besucher beim Öffnen sofort Ihren Inhalt?
+    customer_impact: Ein verdeckendes Fenster beim Öffnen lässt viele Besucher sofort wieder gehen.
+    action: "Werbe- oder Begrüßungsfenster beim Öffnen entfernen oder durch einen schmalen Hinweisstreifen ersetzen."
+  - id: s4
+    name: Automatisch startende Videos lassen sich anhalten
+    why: Bewegung, die von selbst startet, lenkt ab; Besucher müssen sie anhalten können. Gemessen wird, ob ein Video von selbst startet und keine Steuerung hat. Ob es einen eigenen Pause-Knopf gibt, prüft Daniel dann von Hand.
+    provider: website
+    kind: kriterium
+    source: https://www.nngroup.com/articles/homepage-design-principles/
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds: {}
+    customer_question: Kann ein Besucher ein Video anhalten, das von selbst startet?
+    customer_impact: Bewegung, die sich nicht anhalten lässt, lenkt vom Angebot ab.
+    action: "Automatisch startende Videos abschalten oder eine sichtbare Pause-Schaltfläche einbauen."
+  - id: s5
+    name: Oben auf der Startseite steht, was der Betrieb anbietet
+    why: Ein kurzer Satz oben auf der Startseite muss sagen, was der Betrieb macht und für wen. Beurteilt wird das Bildschirmfoto der Startseite.
+    provider: website
+    kind: kriterium
+    source: https://www.nngroup.com/articles/homepage-design-principles/
+    measurement: claude
+    requires_paid: false
+    requires_access: false
+    quick_check: false
+    thresholds: {}
+    customer_question: Versteht ein Besucher in wenigen Sekunden, was Sie anbieten?
+    customer_impact: Wer nicht sofort sieht, dass er richtig ist, sucht weiter.
+    action: "Oben auf der Startseite einen kurzen Satz einfügen, der sagt, was der Betrieb anbietet und für wen, etwa „Malerarbeiten für Privat- und Gewerbekunden in Münster“."
+- id: vertrauen
+  name: Vertrauen
+  weight: '10'
+  checks:
+  - id: t1
+    name: Alle Seiten sind verschlüsselt
+    why: Google fragt bei der Seitenerfahrung, ob Seiten sicher ausgeliefert werden. Gemessen wird, ob jede Seite über eine verschlüsselte Verbindung kommt und keine Inhalte unverschlüsselt nachlädt.
+    provider: website
+    kind: kriterium
+    source: https://developers.google.com/search/docs/appearance/page-experience
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      partial_max_page_share: 0.1
+    customer_question: Zeigt der Browser bei Ihnen überall das Schloss?
+    customer_impact: Ein Warnhinweis „nicht sicher“ schreckt Besucher vor einer Anfrage ab.
+    action: "Die Seite vollständig auf verschlüsselte Verbindung umstellen und Bilder, Schriften und Programme nur noch verschlüsselt einbinden."
+  - id: t2
+    name: Die Seite zeigt, wer dahintersteht
+    why: Google fragt, ob eine Seite zeigt, wer sie betreibt, etwa über eine Seite „Über uns“. Gemessen wird, ob die Startseite auf eine solche Seite verlinkt.
+    provider: website
+    kind: kriterium
+    source: https://developers.google.com/search/docs/fundamentals/creating-helpful-content
+    measurement: browser
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds: {}
+    customer_question: Erfährt ein Besucher, wer hinter Ihrem Betrieb steht?
+    customer_impact: Besucher fragen eher bei Menschen an, die sie kennen lernen konnten.
+    action: "Eine Seite „Über uns“ mit den Menschen hinter dem Betrieb anlegen und von der Startseite verlinken."
+  - id: t3
+    name: Die Texte sind ohne Rechtschreibfehler
+    why: Google fragt, ob Inhalte Rechtschreib- oder Stilfehler haben. Beurteilt werden die Texte der Vertreterseiten.
+    provider: website
+    kind: kriterium
+    source: https://developers.google.com/search/docs/fundamentals/creating-helpful-content
+    measurement: claude
+    requires_paid: false
+    requires_access: false
+    quick_check: false
+    thresholds: {}
+    customer_question: Sind Ihre Texte frei von Tippfehlern?
+    customer_impact: Tippfehler lassen einen Betrieb nachlässig wirken.
+    action: "Die genannten Fehler korrigieren und die übrigen Texte gegenlesen."

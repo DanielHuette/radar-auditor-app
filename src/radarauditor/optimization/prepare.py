@@ -1,34 +1,22 @@
-"""Run an optimize job: Claude Code drafts concrete changes for every ordered service.
-
-Context: The app accepts a CRM quote (crm.accept_quote creates the order) and queues an optimize job
-with start_optimization(order_id). The worker writes one folder per job with the order, the audit
-and what is reachable (WordPress pages and posts, Business Profile reviews), runs /optimieren
-headless (skills/radar-optimierer/SKILL.md), validates aenderungen.json and replaces the order's
-undecided drafts of the same audit in optimization_changes. Nothing is applied here; Daniel approves
-each draft in the app and the apply job performs it. The folder never holds a password.
-A job for a monthly audit is the monthly service (queued by public.queue_monthly_service once the
-first optimisation of the order is finished): its folder also gets monatsservice.json with the
-unanswered reviews published since the previous audit and the profile facts of this audit, and the
-drafts may only be replies, profile changes or work by hand, never a change of the website. A run
-replaces only the undecided drafts of its own audit, so the open drafts of another run stay.
-Input: Claimed optimize job with order_id and audit_id.
-Output: Draft rows, event optimization.drafted with the audit and its purpose.
-"""
-
 import asyncio
 import json
 import logging
 import shutil
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from radarauditor.collectors.access import owner_reviews
 from radarauditor.collectors.google_auth import access_token
+from radarauditor.collectors.link_gap import LinkOpportunity, competitor_domains, link_opportunities
+from radarauditor.collectors.paid_rankings import DataForSeoClient
+from radarauditor.collectors.patterns import host_of
+from radarauditor.collectors.quota import SourceGate
 from radarauditor.collectors.snapshot import RawAudit
 from radarauditor.config import Settings
 from radarauditor.db.crm import CrmOrder, CrmProduct, CrmQuote, CrmQuoteItem
@@ -67,6 +55,7 @@ WORDPRESS_FILE = "wordpress.json"
 REVIEWS_FILE = "bewertungen.json"
 CHANGES_FILE = "aenderungen.json"
 MONTHLY_FILE = "monatsservice.json"
+LINKS_FILE = "verlinkungen.json"
 PROFILE_FACTS = frozenset(
     {
         "name",
@@ -100,29 +89,38 @@ SEO_FIELDS = frozenset({WordPressField.META_TITLE, WordPressField.META_DESCRIPTI
 
 OptimizerRunner = Callable[[Path, Settings], None]
 
+
+class LinkSource(BaseModel):
+    domain: str
+    rank: int | None
+    verlinkt_auf: list[str]
+
+
+class LinkInput(BaseModel):
+    verfuegbar: bool
+    grund: str = ""
+    quellen: list[LinkSource] = Field(default_factory=list)
+
+
+LinkSearch = Callable[[Audit, RawAudit | None], Awaitable[LinkInput]]
+
 _CHECK_RESULTS_ADAPTER = TypeAdapter(list[CheckResult])
 _FINDINGS_ADAPTER = TypeAdapter(list[Finding])
 _REVIEWS_ADAPTER: TypeAdapter[list[dict[str, object]]] = TypeAdapter(list[dict[str, object]])
 
 
 class OrderedItem(BaseModel):
-    """One quote position with the product it sells (radar_areas: the catalogue areas it covers)."""
-
     item: CrmQuoteItem
     product: CrmProduct | None
 
 
 class OrderInput(BaseModel):
-    """Content of auftrag.json."""
-
     order: CrmOrder
     quote: CrmQuote
     items: list[OrderedItem]
 
 
 class WordPressAccess(BaseModel):
-    """What zugang.json says about WordPress."""
-
     available: bool
     url: str | None = None
     seo_plugin: SeoPlugin | None = None
@@ -130,23 +128,17 @@ class WordPressAccess(BaseModel):
 
 
 class ProfileAccess(BaseModel):
-    """What zugang.json says about the Business Profile."""
-
     available: bool
     location_name: str | None = None
     problem: str | None = None
 
 
 class AccessSummary(BaseModel):
-    """Content of zugang.json: which systems the drafts may target."""
-
     wordpress: WordPressAccess
     business_profile: ProfileAccess
 
 
 class NewReview(BaseModel):
-    """An unanswered review published since the previous audit, as listed in monatsservice.json."""
-
     review_id: str | None = Field(serialization_alias="reviewId")
     datum: str
     sterne: float | None
@@ -154,21 +146,14 @@ class NewReview(BaseModel):
 
 
 class MonthlyInput(BaseModel):
-    """Content of monatsservice.json.
-
-    antworten_bekannt is False when the audit read reviews through the Places API, which cannot
-    tell answered from unanswered; neue_bewertungen is then empty.
-    """
-
     letzte_pruefung: datetime | None
     antworten_bekannt: bool
     neue_bewertungen: list[NewReview]
     profil: dict[str, object] | None
+    paket: Literal["basis", "plus"] = "basis"
 
 
 class DraftChange(BaseModel):
-    """One entry of aenderungen.json."""
-
     model_config = ConfigDict(extra="forbid")
 
     target: str = Field(min_length=1, max_length=300)
@@ -178,19 +163,12 @@ class DraftChange(BaseModel):
 
 
 class DraftFile(BaseModel):
-    """Content of aenderungen.json."""
-
     model_config = ConfigDict(extra="forbid")
 
     changes: list[DraftChange] = Field(max_length=MAX_CHANGES)
 
 
 def run_optimizer(folder: Path, settings: Settings) -> None:
-    """Run /optimieren headless on one folder; Claude Code may write only aenderungen.json.
-
-    Raises:
-        ClaudeCodeError: If Claude Code is missing, not logged in, too slow or fails.
-    """
     run_claude_code(folder, settings, prompt_template=PROMPT_TEMPLATE, output_files=(CHANGES_FILE,))
 
 
@@ -199,12 +177,6 @@ def _write_json(target: Path, model: BaseModel) -> None:
 
 
 def load_order(order_id: UUID, repositories: Repositories) -> OrderInput:
-    """Load the order, its quote, the quote positions and their products.
-
-    Raises:
-        OptimizationError: If the order has no quote or the quote has no positions.
-        StorageError: If a row cannot be read.
-    """
     order = repositories.crm_order(order_id)
     if order.quote_id is None:
         raise OptimizationError(f"order {order.number} has no quote, so no ordered services")
@@ -259,17 +231,13 @@ async def _profile_part(
 
 
 async def materialise(
-    job: Job, order_id: UUID, folder: Path, repositories: Repositories, settings: Settings
+    job: Job,
+    order_id: UUID,
+    folder: Path,
+    repositories: Repositories,
+    settings: Settings,
+    link_search: LinkSearch | None = None,
 ) -> Audit:
-    """Write every input file of one optimize job into its folder.
-
-    Returns:
-        The audit of the job.
-
-    Raises:
-        OptimizationError: If the job has no audit or the order no ordered services.
-        StorageError: If a database read or a download fails.
-    """
     if job.audit_id is None:
         raise OptimizationError(f"optimize job {job.id} has no audit; audit the customer first")
     order = load_order(order_id, repositories)
@@ -289,20 +257,24 @@ async def materialise(
     )
     _write_json(folder / ACCESS_FILE, summary)
     if audit.purpose is AuditPurpose.MONTHLY:
-        _write_monthly(audit, folder, repositories)
+        package = service_package(order)
+        raw = _read_raw(folder)
+        _write_monthly(audit, raw, folder, repositories, package)
+        if package == "plus":
+            search = link_search or paid_link_search(repositories, settings)
+            _write_json(folder / LINKS_FILE, await search(audit, raw))
     return audit
 
 
+PLUS_SERVICE_NUMBERS = frozenset({"L02.5"})
+
+
+def service_package(order: OrderInput) -> Literal["basis", "plus"]:
+    numbers = {item.product.service_number for item in order.items if item.product is not None}
+    return "plus" if numbers & PLUS_SERVICE_NUMBERS else "basis"
+
+
 def monthly_input(raw: RawAudit | None, previous: Audit | None) -> MonthlyInput:
-    """What the monthly service works on: new unanswered reviews and the profile facts.
-
-    Args:
-        raw: Raw data of the monthly audit, None when it has none.
-        previous: The audit before it; without one every unanswered review counts as new.
-
-    Returns:
-        The content of monatsservice.json.
-    """
     since = previous.requested_at if previous is not None else None
     if raw is None:
         return MonthlyInput(
@@ -325,18 +297,74 @@ def monthly_input(raw: RawAudit | None, previous: Audit | None) -> MonthlyInput:
     )
 
 
-def _write_monthly(audit: Audit, folder: Path, repositories: Repositories) -> None:
+def _read_raw(folder: Path) -> RawAudit | None:
     raw_file = folder / handoff.RAW_FILE
     try:
-        raw = (
+        return (
             RawAudit.model_validate_json(raw_file.read_text(encoding="utf-8"))
             if raw_file.exists()
             else None
         )
     except (OSError, ValidationError) as exc:
         raise OptimizationError(f"{raw_file}: raw data unreadable: {exc}") from exc
-    content = monthly_input(raw, repositories.previous_audit(audit))
+
+
+def _write_monthly(
+    audit: Audit,
+    raw: RawAudit | None,
+    folder: Path,
+    repositories: Repositories,
+    package: Literal["basis", "plus"],
+) -> None:
+    content = monthly_input(raw, repositories.previous_audit(audit)).model_copy(
+        update={"paket": package}
+    )
     handoff.write_atomic(folder / MONTHLY_FILE, content.model_dump_json(indent=2, by_alias=True))
+
+
+NO_OWN_WEBSITE = "Der Betrieb hat keine Webseite; Verlinkungen zeigen ins Leere."
+NO_COMPETITOR_WEBSITES = "Die Prüfung kennt keine Webseiten von Wettbewerbern."
+
+
+def link_input(found: list[LinkOpportunity]) -> LinkInput:
+    return LinkInput(
+        verfuegbar=True,
+        quellen=[
+            LinkSource(domain=item.domain, rank=item.rank, verlinkt_auf=item.competitors)
+            for item in found
+        ],
+    )
+
+
+def paid_link_search(repositories: Repositories, settings: Settings) -> LinkSearch:
+    async def search(audit: Audit, raw: RawAudit | None) -> LinkInput:
+        own = host_of(repositories.customer(audit.customer_id).website)
+        if own is None:
+            return LinkInput(verfuegbar=False, grund=NO_OWN_WEBSITE)
+        websites = (
+            []
+            if raw is None
+            else [str(place.website) if place.website else None for place in raw.competitor_places]
+        )
+        competitors = competitor_domains(own, websites)
+        if not competitors:
+            return LinkInput(verfuegbar=False, grund=NO_COMPETITOR_WEBSITES)
+        from radarauditor.jobs.worker import read_worker_settings
+
+        gate = SourceGate(
+            read_worker_settings(repositories).sources,
+            repositories.consume_source_quota,
+            repositories,
+            audit.id,
+        )
+        try:
+            client = DataForSeoClient(settings, gate)
+            found = await link_opportunities(client, own, competitors)
+        except CollectionError as exc:
+            return LinkInput(verfuegbar=False, grund=str(exc))
+        return link_input(found)
+
+    return search
 
 
 def _write_audit_results(audit_id: UUID, folder: Path, repositories: Repositories) -> None:
@@ -451,11 +479,6 @@ def _check_draft(draft: DraftChange, context: _Context) -> Target:
 def validate_drafts(
     folder: Path, order_id: UUID, audit_id: UUID | None, now: datetime | None = None
 ) -> list[OptimizationChange]:
-    """Check aenderungen.json against the folder's inputs and turn it into draft rows.
-
-    Raises:
-        OptimizationError: If the file is missing or invalid, naming the first bad entry.
-    """
     context = _read_context(folder)
     path = folder / CHANGES_FILE
     drafts = _read_drafts(path)
@@ -507,33 +530,17 @@ async def optimize_order(
     repositories: Repositories,
     settings: Settings,
     runner: OptimizerRunner = run_optimizer,
+    link_search: LinkSearch | None = None,
 ) -> list[OptimizationChange]:
-    """Prepare, draft and store the changes of one optimize job; the caller marks it done.
-
-    Args:
-        job: Claimed optimize job with order_id and audit_id.
-        repositories: Database and storage access.
-        settings: Work directory, catalogue and Claude Code settings.
-        runner: Runs Claude Code on a folder; replaced in tests.
-
-    Returns:
-        The stored drafts.
-
-    Raises:
-        OptimizationError: If order, audit or the drafts are not usable.
-        ClaudeCodeError: If Claude Code fails.
-        StorageError: If a read, download or write fails.
-    """
     if job.order_id is None:
         raise OptimizationError(f"optimize job {job.id} has no order id")
     folder = settings.radar_work_dir / OPTIMIZE_DIR / str(job.id)
     try:
-        audit = await materialise(job, job.order_id, folder, repositories, settings)
+        audit = await materialise(job, job.order_id, folder, repositories, settings, link_search)
         (folder / CHANGES_FILE).unlink(missing_ok=True)
         await asyncio.to_thread(runner, folder, settings)
         changes = validate_drafts(folder, job.order_id, job.audit_id)
     except Exception:
-        # A failed attempt is retried from scratch; nothing of it must be reused.
         shutil.rmtree(folder, ignore_errors=True)
         raise
     repositories.replace_draft_changes(job.order_id, job.audit_id, changes)

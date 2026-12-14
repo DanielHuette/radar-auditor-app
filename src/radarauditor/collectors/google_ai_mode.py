@@ -92,7 +92,7 @@ async def ask_ai_mode(
     failed = dict(batch.failed)
     for index, rows in batch.results.items():
         try:
-            answer = _answer(rows)
+            answer = overview_answer(rows)
         except CollectionError as error:
             failed[index] = str(error)
             continue
@@ -103,7 +103,7 @@ async def ask_ai_mode(
     return AiModeBatch(answers, failed)
 
 
-def _answer(rows: list[dict[str, Any]]) -> AiModeAnswer | None:
+def overview_answer(rows: list[dict[str, Any]]) -> AiModeAnswer | None:
     texts: list[str] = []
     citations: list[str] = []
     for row in rows:

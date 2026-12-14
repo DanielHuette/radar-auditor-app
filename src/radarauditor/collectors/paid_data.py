@@ -1,13 +1,3 @@
-"""Search volumes, link profiles and keyword data of customer and competitors from DataForSEO.
-
-Context: Runs when the dataforseo source is switched on in the app settings (the default), after
-the competitors are known; feeds checks c2, c12, i1, i2, i3, i5 and j5. Every part is optional: a
-failing part (also a reached daily or monthly cost cap) adds a note and leaves its field empty
-(keyword_gap None).
-Input: DataForSEO client and a PaidRequest.
-Output: PaidSnapshot.
-"""
-
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
@@ -47,8 +37,6 @@ UMLAUT_SPELLINGS = (
 
 
 class PaidRequest(BaseModel):
-    """What to measure: the customer's domain, competitor domains and keyword phrases."""
-
     customer_domain: str | None
     competitor_domains: list[str]
     phrases: list[str]
@@ -124,7 +112,6 @@ def _parse[ModelT: BaseModel](model: type[ModelT], result: list[dict[str, Any]])
 
 
 def city_spellings(city: str) -> set[str]:
-    """Ways a city name appears in a domain: umlauts as ae or a, without spaces or hyphens."""
     lowered = city.strip().lower()
     spellings = {lowered.translate(table) for table in UMLAUT_SPELLINGS}
     spellings.add(lowered)
@@ -132,7 +119,6 @@ def city_spellings(city: str) -> set[str]:
 
 
 def is_local_domain(domain: str, city: str) -> bool:
-    """True for a .de domain or one whose name contains the city."""
     host = domain.lower().rstrip(".")
     if host.endswith(LOCAL_TLD):
         return True
@@ -141,20 +127,6 @@ def is_local_domain(domain: str, city: str) -> bool:
 
 
 async def backlink_summary(client: DataForSeoClient, domain: str, city: str) -> BacklinkSummary:
-    """Referring domains, spam score, and local and spam share of the top referring domains.
-
-    Args:
-        client: DataForSEO client.
-        domain: Domain without www.
-        city: City whose name marks a referring domain as local.
-
-    Returns:
-        Summary; shares are 0.0 for a domain without referring domains.
-
-    Raises:
-        TransientCollectionError: On rate limits or server errors after retries.
-        CollectionError: On a rejected task or malformed answer.
-    """
     summary_rows, referring_rows = await asyncio.gather(
         client.post(SUMMARY_PATH, {"target": domain, "include_subdomains": True}),
         client.post(
@@ -184,12 +156,6 @@ async def backlink_summary(client: DataForSeoClient, domain: str, city: str) -> 
 
 
 async def ranked_keyword_count(client: DataForSeoClient, domain: str) -> int:
-    """Number of keywords the domain ranks for in German Google.
-
-    Raises:
-        TransientCollectionError: On rate limits or server errors after retries.
-        CollectionError: On a rejected task or malformed answer.
-    """
     task = {
         "target": domain,
         "location_code": GERMANY_LOCATION_CODE,
@@ -200,12 +166,6 @@ async def ranked_keyword_count(client: DataForSeoClient, domain: str) -> int:
 
 
 async def keyword_gap(client: DataForSeoClient, competitor: str, customer: str) -> list[GapKeyword]:
-    """Keywords the competitor ranks for and the customer does not, highest volume first.
-
-    Raises:
-        TransientCollectionError: On rate limits or server errors after retries.
-        CollectionError: On a rejected task or malformed answer.
-    """
     task = {
         "target1": competitor,
         "target2": customer,
@@ -232,7 +192,6 @@ async def keyword_gap(client: DataForSeoClient, competitor: str, customer: str) 
 
 
 def merge_gaps(gaps: list[list[GapKeyword]]) -> list[GapKeyword]:
-    """One entry per phrase (the competitor ranking best), highest volume first, GAP_LIMIT max."""
     best: dict[str, GapKeyword] = {}
     for gap in gaps:
         for keyword in gap:
@@ -251,12 +210,6 @@ def _position(keyword: GapKeyword) -> int:
 async def historic_visibility(
     client: DataForSeoClient, domain: str, today: date
 ) -> list[tuple[str, float]]:
-    """Top-10 keyword count per month over the last HISTORY_MONTHS months, oldest first.
-
-    Raises:
-        TransientCollectionError: On rate limits or server errors after retries.
-        CollectionError: On a rejected task or malformed answer.
-    """
     task = {
         "target": domain,
         "location_code": GERMANY_LOCATION_CODE,
@@ -291,17 +244,6 @@ async def _part[T](label: str, call: Callable[[], Awaitable[T]]) -> _Outcome[T]:
 async def collect_paid(
     client: DataForSeoClient, request: PaidRequest, notes: list[str], today: date | None = None
 ) -> PaidSnapshot:
-    """Measure volumes, links, ranked keywords, the keyword gap and the visibility history.
-
-    Args:
-        client: DataForSEO client.
-        request: Domains and phrases to measure.
-        notes: Receives one line per part that failed or could not run, in a fixed order.
-        today: Reference day of the history; defaults to the current UTC date.
-
-    Returns:
-        Everything that could be measured.
-    """
     day = today or datetime.now(UTC).date()
     customer = request.customer_domain
     competitors = [domain for domain in request.competitor_domains if domain != customer]
@@ -334,7 +276,6 @@ async def collect_paid(
 async def _domain_profiles(
     client: DataForSeoClient, domains: list[str], city: str
 ) -> tuple[list[_Outcome[BacklinkSummary]], list[_Outcome[int]]]:
-    """Link summary and ranked keyword count per domain, CONCURRENT_REQUESTS calls at a time."""
     semaphore = asyncio.Semaphore(CONCURRENT_REQUESTS)
 
     async def limited[T](label: str, call: Callable[[], Awaitable[T]]) -> _Outcome[T]:
@@ -369,7 +310,6 @@ def _log_snapshot(snapshot: PaidSnapshot) -> None:
 async def _gap_and_history(
     client: DataForSeoClient, customer: str | None, competitors: list[str], day: date
 ) -> tuple[list[GapKeyword] | None, list[tuple[str, float]], list[str]]:
-    """Gap against every competitor and the customer's history, with notes in a fixed order."""
     if customer is None:
         return None, [], []
 
@@ -394,7 +334,6 @@ async def _gap_and_history(
 
 
 def domain_of(url: str | None) -> str | None:
-    """Domain of a website address without scheme, path and leading www."""
     if not url:
         return None
     text = url.split("://", 1)[-1].split("/", 1)[0].split(":", 1)[0]

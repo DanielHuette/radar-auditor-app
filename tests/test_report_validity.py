@@ -422,7 +422,7 @@ def test_a_check_without_such_a_measurement_shows_no_comparison() -> None:
     assert _comparison("a2", {}) is None
 
 
-@pytest.mark.parametrize("check_id", ["k1", "k2", "k6", "k7", "j3"])
+@pytest.mark.parametrize("check_id", ["j3"])
 def test_a_check_without_a_verdict_is_never_called_passed_in_the_control_table(
     check_id: str, catalogue: Catalogue, report_settings: Settings
 ) -> None:

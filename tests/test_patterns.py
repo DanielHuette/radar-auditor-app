@@ -1,8 +1,3 @@
-"""Tests for the shared text and address patterns of the collectors.
-
-Context: Pure function tests. | Input: Literal strings and URLs. | Output: Assertions.
-"""
-
 import pytest
 from pydantic import HttpUrl
 

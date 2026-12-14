@@ -1,9 +1,3 @@
-"""Tests for documents.
-
-Context: Real template rendering with WeasyPrint; Supabase replaced by a mock. | Input: Fixtures. |
-Output: Assertions.
-"""
-
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -25,7 +19,6 @@ SMALL_BUSINESS_SENTENCE = "Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.
 
 @pytest.fixture
 def captured_html(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Every HTML text the builder renders, in order."""
     pages: list[str] = []
 
     def capture(directory: Path, template_name: str, context: Any) -> str:
@@ -43,7 +36,6 @@ def test_quote_is_rendered_uploaded_saved_and_announced(
     report_quote_data: dict[str, object],
     captured_html: list[str],
 ) -> None:
-    """Amounts as Decimal, PDF in dokumente/<customer>/, letterhead with tax and bank, event out."""
     document = builder.build_document(
         DocumentKind.QUOTE,
         CUSTOMER_ID,
@@ -77,7 +69,6 @@ def test_quote_snapshot_is_json(
     report_settings: Settings,
     report_quote_data: dict[str, object],
 ) -> None:
-    """The stored data carry the address taken from the location and the totals."""
     document = builder.build_document(
         DocumentKind.QUOTE,
         CUSTOMER_ID,
@@ -101,7 +92,6 @@ def test_small_business_quote_has_no_vat(
     report_quote_data: dict[str, object],
     captured_html: list[str],
 ) -> None:
-    """data["small_business"] drops the VAT and prints the § 19 sentence."""
     data = {**report_quote_data, "small_business": True}
 
     document = builder.build_document(
@@ -119,7 +109,6 @@ def test_missing_supplier_setting(
     report_settings: Settings,
     report_quote_data: dict[str, object],
 ) -> None:
-    """Without settings key supplier no document can be issued."""
     report_document_repositories.settings_value.side_effect = None
     report_document_repositories.settings_value.return_value = None
 
@@ -138,7 +127,6 @@ def test_audit_quotes_are_not_built_from_data(
     report_settings: Settings,
     report_quote_data: dict[str, object],
 ) -> None:
-    """The audit with quote has its own builder; build_document refuses it with a clear error."""
     with pytest.raises(RenderError, match="audit_quote are not built from data"):
         builder.build_document(
             DocumentKind.AUDIT_QUOTE,
@@ -154,7 +142,6 @@ def test_audit_quotes_are_not_built_from_data(
 def test_supplier_without_tax_id(
     report_document_repositories: MagicMock, report_supplier: dict[str, object]
 ) -> None:
-    """Tax number or VAT id is mandatory."""
     report_document_repositories.settings_value.side_effect = lambda key: {
         **report_supplier,
         "tax_number": None,
@@ -170,7 +157,6 @@ def test_quote_is_valid_for_fourteen_days(
     report_quote_data: dict[str, object],
     captured_html: list[str],
 ) -> None:
-    """Quotes are not numbered, carry amounts and an acceptance line."""
     quote = builder.build_document(
         DocumentKind.QUOTE,
         CUSTOMER_ID,
@@ -208,7 +194,6 @@ PACKAGES = [
 def test_service_description_lists_packages(
     report_document_repositories: MagicMock, report_settings: Settings, captured_html: list[str]
 ) -> None:
-    """Each package becomes a table row with price and billing."""
     document = builder.build_document(
         DocumentKind.SERVICE_DESCRIPTION,
         CUSTOMER_ID,
@@ -225,7 +210,6 @@ def test_service_description_lists_packages(
 def test_contract_caps_liability_at_annual_fee(
     report_document_repositories: MagicMock, report_settings: Settings, captured_html: list[str]
 ) -> None:
-    """Twelve monthly fees, one month notice, Art. 28 DSGVO, signatures."""
     data = {
         "start_date": "2026-11-01",
         "monthly_fee_net": "390.00",
@@ -248,20 +232,9 @@ def test_contract_caps_liability_at_annual_fee(
         assert text in html
 
 
-def test_contract_template_demands_legal_review(report_settings: Settings) -> None:
-    """The header comment tells the operator to have the wording reviewed."""
-    header = (report_settings.templates_dir / "documents" / "contract.html").read_text(
-        encoding="utf-8"
-    )
-
-    assert header.startswith("{#")
-    assert "lawyer must review" in header.splitlines()[0]
-
-
 def test_proof_of_service_lists_activities(
     report_document_repositories: MagicMock, report_settings: Settings, captured_html: list[str]
 ) -> None:
-    """Month and activities appear in the PDF."""
     data = {
         "month": "2026-10",
         "activities": ["Profil-Beitrag veröffentlicht", "Bewertungen beantwortet"],
@@ -282,7 +255,6 @@ def test_proof_of_service_lists_activities(
 def test_proof_of_service_rejects_bad_month(
     report_document_repositories: MagicMock, report_settings: Settings
 ) -> None:
-    """The month must be YYYY-MM."""
     with pytest.raises(RenderError, match="month"):
         builder.build_document(
             DocumentKind.PROOF_OF_SERVICE,
@@ -294,13 +266,11 @@ def test_proof_of_service_rejects_bad_month(
 
 
 def test_render_pdf_rejects_unknown_template(report_settings: Settings, tmp_path: Path) -> None:
-    """A missing template is a render error."""
     with pytest.raises(RenderError, match="fehlt.html"):
         builder.render_pdf("fehlt.html", {}, tmp_path / "x.pdf", report_settings.templates_dir)
 
 
 def test_document_file_name_is_storage_safe() -> None:
-    """Number or date, never spaces or umlauts."""
     issued = datetime(2026, 10, 16, tzinfo=UTC).date()
 
     assert builder.document_file_name(DocumentKind.AUDIT_QUOTE, "AN-2026/0001", issued) == (

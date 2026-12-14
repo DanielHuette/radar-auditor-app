@@ -186,11 +186,14 @@ def test_audits_in_a_state_are_listed_oldest_first(
     assert client.queries[0].called("order") == [("order", ("requested_at",), {})]
 
 
+PROBES = 5
+
+
 def _probe_responses(
     failing: dict[int, str], old_areas: list[dict[str, Any]] | None = None
 ) -> list[Any]:
     responses: list[Any] = []
-    for index in range(3):
+    for index in range(PROBES):
         code = failing.get(index)
         responses.append([] if code is None else APIError({"message": "missing", "code": code}))
     responses.append(old_areas if old_areas is not None else [])
@@ -207,6 +210,8 @@ def test_no_missing_migration_is_reported_when_every_probe_succeeds(
         "check_results",
         "audit_events",
         "audits",
+        "audits",
+        "quality_answers",
         "products",
     ]
     assert client.schemas == ["crm"]
@@ -245,7 +250,7 @@ def test_old_area_letters_in_the_product_list_name_migration_030(
     client.responses = _probe_responses({}, old_areas=[{"id": "p1"}])
 
     assert repositories.missing_migrations() == ["030"]
-    overlaps = client.queries[3].called("overlaps")
+    overlaps = client.queries[PROBES].called("overlaps")
     assert overlaps == [("overlaps", ("radar_areas", list("abcdefghijklmno")), {})]
 
 
@@ -275,3 +280,11 @@ def test_another_error_when_saving_verdicts_stays_unchanged(
 
 def _filters_of(query: Any) -> list[tuple[Any, ...]]:
     return [call[1] for call in query.called("eq")]
+
+
+def test_a_missing_quality_table_names_migration_033_once(
+    repositories: Repositories, client: FakeClient
+) -> None:
+    client.responses = _probe_responses({3: "42703", 4: "PGRST205"})
+
+    assert repositories.missing_migrations() == ["033"]

@@ -1,39 +1,8 @@
--- Customer search, review reply drafts for the customer and the monthly service.
--- Context: the app asks for the businesses of a trade in a city (request_prospect_search); the worker
--- claims the search, reads the list from the Places API, ranks it by signs of a neglected profile and
--- stores it (claim_prospect_search, finish_prospect_search, fail_prospect_search). Google's EEA terms
--- allow lasting storage only of place ids (Service Specific Terms A.3) and coordinates for 30 days
--- (15.4); every other field may only be used for the permitted uses and has no caching permission. So a
--- list is shown for prospect_cache_hours() and then emptied (purge_prospect_searches): only the place
--- id, the link to the CRM and the objection mark stay. A request of the same trade and city within that
--- time reuses the list and costs nothing. add_prospect_to_crm takes a business into the CRM with the
--- name, address and phone Daniel copied from the public profile himself, never with the stored Places
--- fields. Objections to advertising land in advertising_objections, which outlasts the deletion of a
--- customer; a business on it is marked in the list and refused by add_prospect_to_crm, found by name
--- and city (a name that starts with the other counts, an entry without city holds everywhere), by phone
--- number or by place id. The cron job radar-prospect-purge empties old lists every hour. The app only reads the two search tables; it writes through
--- the two security definer functions, which check the administrator themselves. Document kind
--- review_replies is the PDF of reply drafts to unanswered reviews; queue_monthly_service gives a
--- reported monthly audit an optimize job on the order of the customer's subscription once the first
--- optimisation of that order is finished (event optimization.finished). | Input: migrations 001-015 and
--- schema crm (customers; subscriptions, orders, deals, activities, crm.log and customers.no_follow_ups
--- from the CRM migrations, read when the functions run; the objection trigger only where the column
--- exists; pg_cron from CRM migration 003). | Output: enum value review_replies, tables prospect_searches, prospect_results and
--- advertising_objections, the functions above, the cron job radar-prospect-purge, realtime for the two search tables.
--- Every statement is guarded, so running the file twice changes nothing. The new enum value cannot be
--- used in the transaction that adds it; no statement here uses it.
-
 alter type public.document_kind add value if not exists 'review_replies';
 
--- Customer search -----------------------------------------------------------------------------------
-
--- Hours a list is shown and reused before its Places fields are deleted.
 create or replace function public.prospect_cache_hours() returns integer
 language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$ select 24 $$;
 
--- Comparable form of a business or city name: lower case, umlauts written out, additions in brackets,
--- legal forms and every character other than letters and digits removed ("Bäckerei Korn GmbH & Co. KG"
--- is "baeckereikorn", "Münster (Westf.)" is "muenster").
 create or replace function public.name_key(p_name text) returns text
 language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
   select regexp_replace(
@@ -46,8 +15,6 @@ language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
     '[^a-z0-9]', '', 'g')
 $$;
 
--- Comparable form of a German phone number: digits only, +49 and 0049 written as 0 (a "(0)" after the
--- country code dropped); '' below six digits.
 create or replace function public.phone_key(p_phone text) returns text
 language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
   with digits as (select regexp_replace(coalesce(p_phone, ''), '\D', '', 'g') as d)
@@ -63,7 +30,7 @@ create table if not exists public.prospect_searches (
   id uuid primary key default gen_random_uuid(),
   trade text not null check (length(trade) between 2 and 80),
   city text not null check (length(city) between 2 and 80),
-  -- Umlauts are folded by hand: lower() leaves them as they are under the C collation.
+
   search_key text generated always as (
     translate(lower(trade), 'ÄÖÜ', 'äöü') || '|' || translate(lower(city), 'ÄÖÜ', 'äöü')) stored,
   status text not null default 'queued'
@@ -113,7 +80,6 @@ create index if not exists prospect_results_crm_customer on public.prospect_resu
 comment on column public.prospect_results.objected is
   'The business objected to advertising (advertising_objections); the app offers no way of contact.';
 
--- Objections to advertising. No foreign key: an objection stays when the CRM customer is deleted.
 create table if not exists public.advertising_objections (
   id uuid primary key default gen_random_uuid(),
   crm_customer_id uuid,
@@ -142,7 +108,6 @@ begin
   execute 'create policy admin_select on public.advertising_objections for select to authenticated using (public.is_admin())';
 end $$;
 
--- The app reads; every write goes through the functions below.
 revoke all on table public.prospect_searches, public.prospect_results, public.advertising_objections from anon;
 revoke insert, update, delete, truncate on table public.prospect_searches, public.prospect_results,
   public.advertising_objections from authenticated;
@@ -151,9 +116,6 @@ grant select on table public.prospect_searches, public.prospect_results, public.
 grant all on table public.prospect_searches, public.prospect_results, public.advertising_objections
   to service_role;
 
--- Whether two keys of name_key name the same thing: equal, or the shorter one, at least p_min_length
--- characters long, is the start of the longer one ("baeckereikorn" and "baeckereikornpetermueller",
--- "muenster" and "muensterhiltrup"). In doubt a business counts as the one that objected.
 create or replace function public.keys_match(p_a text, p_b text, p_min_length integer) returns boolean
 language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
   select p_a <> '' and p_b <> ''
@@ -162,9 +124,6 @@ language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
               and (left(p_a, length(p_b)) = p_b or left(p_b, length(p_a)) = p_a)))
 $$;
 
--- Whether a business objected to advertising: the same name (keys_match, six characters at least) in
--- the same city, or anywhere when the entry or the business has no city; the same phone number; or the
--- same place id as an entry of advertising_objections.
 create or replace function public.prospect_objected(p_name text, p_city text, p_phone text, p_place_id text)
 returns boolean
 language sql stable security definer set search_path = public, pg_temp as $$
@@ -177,8 +136,6 @@ language sql stable security definer set search_path = public, pg_temp as $$
        or (p_place_id is not null and p_place_id = any(o.place_ids)))
 $$;
 
--- Records the objection of a CRM customer with the place ids known for it and marks the listed
--- businesses that match.
 create or replace function public.record_advertising_objection(p_customer uuid) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -216,7 +173,6 @@ begin
   return null;
 end $$;
 
--- The trigger and the objections already given need customers.no_follow_ups (CRM migration 010).
 do $$
 begin
   if exists (select 1 from information_schema.columns
@@ -228,8 +184,6 @@ begin
   end if;
 end $$;
 
--- A stored list younger than prospect_cache_hours() and a search already waiting are reused; a failed,
--- expired or older one is queued again under the same id.
 create or replace function public.request_prospect_search(p_trade text, p_city text) returns uuid
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -248,7 +202,7 @@ begin
     raise exception 'Bitte eine Stadt mit 2 bis 80 Zeichen eingeben.' using errcode = '22023';
   end if;
   v_key := translate(lower(v_trade), 'ÄÖÜ', 'äöü') || '|' || translate(lower(v_city), 'ÄÖÜ', 'äöü');
-  -- Serialises two requests for the same trade and city, which would otherwise both insert.
+
   perform pg_advisory_xact_lock(hashtext('prospect_search:' || v_key));
   select * into v_search from public.prospect_searches s where s.search_key = v_key;
   if not found then
@@ -268,8 +222,6 @@ begin
   return v_search.id;
 end $$;
 
--- Lists older than prospect_cache_hours() lose their Places fields: a business taken into the CRM or
--- marked as objected keeps its row with place id and mark only, every other row is deleted.
 create or replace function public.purge_prospect_searches() returns integer
 language plpgsql security invoker set search_path = public, pg_temp as $$
 declare v_count integer;
@@ -289,7 +241,6 @@ begin
   return v_count;
 end $$;
 
--- The oldest waiting search, or one a stopped worker left running for ten minutes; purges first.
 create or replace function public.claim_prospect_search() returns setof public.prospect_searches
 language plpgsql security invoker set search_path = public, pg_temp as $$
 begin
@@ -308,9 +259,6 @@ end $$;
 
 drop function if exists public.finish_prospect_search(uuid, jsonb);
 
--- Stores the ranked list of a claimed search in one transaction. A business already taken into the CRM
--- keeps that link; businesses no longer listed are removed; a business that objected is marked.
--- p_note says why the list is incomplete, for example when the daily cap ran out after the first page.
 create or replace function public.finish_prospect_search(p_search uuid, p_results jsonb, p_note text default null)
 returns integer
 language plpgsql security invoker set search_path = public, pg_temp as $$
@@ -367,11 +315,6 @@ end $$;
 
 drop function if exists public.add_prospect_to_crm(uuid);
 
--- Takes a result into the CRM with what Daniel copied from the public profile himself: the one CRM
--- customer of the same name in the same city, else a new one with source radarauditor, plus an open deal
--- unless one exists and a line in the customer file. A business that objected to advertising (same name
--- and city, phone number or place id) is refused before anything is written. Repeated calls return the
--- same id.
 create or replace function public.add_prospect_to_crm(
   p_result uuid, p_name text, p_street text, p_postal_code text, p_city text, p_phone text
 ) returns uuid
@@ -399,7 +342,7 @@ begin
   if length(v_name) not between 2 and 200 then
     raise exception 'Bitte den Namen des Betriebs eintragen.' using errcode = '22023';
   end if;
-  -- Checked with what Daniel typed and with what the list stored, so another spelling slips through neither.
+
   if v_result.objected or public.prospect_objected(v_name, v_city, p_phone, v_result.place_id)
      or public.prospect_objected(v_result.name, coalesce(nullif(v_result.city, ''), v_search.city),
                                  v_result.phone, v_result.place_id) then
@@ -411,7 +354,7 @@ begin
   where public.name_key(cc.name) = public.name_key(v_name) and public.name_key(cc.city) = public.name_key(v_city)
   having count(*) = 1;
   if v_crm is null then
-    -- Daniel took the business in himself; the Cockpit needs no "Neuer Kunde" notice for it.
+
     perform set_config('repocity.quiet_customer_notice', 'on', true);
     insert into crm.customers (name, phone, street, postal_code, city, source, notes)
     values (left(v_name, 200), btrim(coalesce(p_phone, '')), btrim(coalesce(p_street, '')),
@@ -429,12 +372,6 @@ begin
   return v_crm;
 end $$;
 
--- Monthly service -----------------------------------------------------------------------------------
-
--- One optimize job per reported monthly audit, on the order of the customer's active subscription;
--- null when the customer has no CRM link, no subscription that came from an accepted quote, or when
--- the first optimisation of that order is not finished yet, so its open drafts and its invoice are
--- never touched by a monthly run.
 create or replace function public.queue_monthly_service(p_audit uuid) returns uuid
 language plpgsql security invoker set search_path = public, pg_temp as $$
 declare
@@ -508,13 +445,8 @@ grant execute on function public.fail_prospect_search(uuid, text) to service_rol
 grant execute on function public.add_prospect_to_crm(uuid, text, text, text, text, text) to authenticated;
 grant execute on function public.queue_monthly_service(uuid) to service_role;
 
--- The database itself empties old lists every hour at minute 53, so the Places fields go after 24 hours
--- even while the worker is stopped (the worker purges as well before every claim). pg_cron comes with
--- CRM migration 003; the job is replaced on every run.
 select cron.unschedule(jobid) from cron.job where jobname = 'radar-prospect-purge';
 select cron.schedule('radar-prospect-purge', '53 * * * *', $job$ select public.purge_prospect_searches(); $job$);
-
--- Realtime: the app follows a running search and its results live -------------------------------------
 
 do $$
 declare

@@ -15,7 +15,7 @@ from radarauditor.errors import CollectionError, TransientCollectionError
 
 logger = logging.getLogger(__name__)
 
-USER_AGENT = "RepoCity-RadarAuditor/0.1 (+https://speedofthespirit.dev)"
+USER_AGENT = "RepoCity-RadarAuditor/0.1 (+https://repocity.io)"
 RETRY_ATTEMPTS = 3
 RETRY_WAIT: wait_base = wait_exponential(multiplier=1, min=1, max=10)
 ERROR_DETAIL_CHARS = 200

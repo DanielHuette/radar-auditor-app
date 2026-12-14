@@ -1,8 +1,3 @@
-"""Tests for picking the unanswered reviews an audit read.
-
-Context: Pure function over RawAudit. | Input: Sample raw audits. | Output: Assertions.
-"""
-
 from datetime import UTC, datetime
 
 from radarauditor.collectors.snapshot import AccessSnapshot, PlaceSnapshot, RawAudit

@@ -1,12 +1,3 @@
-"""Migration 016 (customer search, review reply PDFs, monthly service) against a real PostgreSQL.
-
-Context: The app asks for a search, the worker claims it with the service key and stores the ranked
-list; a second request within prospect_cache_hours() must reuse the list. The CRM side of 016
-(add_prospect_to_crm, queue_monthly_service) needs the CRM migrations and is tested in
-integration/. Skipped when no PostgreSQL binaries are found (set RADAR_PG_BIN to their directory).
-| Input: supabase/migrations 001-016. | Output: Assertions.
-"""
-
 import json
 from collections.abc import Iterator
 from typing import Any
@@ -59,7 +50,6 @@ def template(cluster: PostgresCluster) -> str:
 
 @pytest.fixture
 def database(cluster: PostgresCluster, template: str) -> Iterator[Database]:
-    """A fresh copy of the project after 016."""
     database = cluster.create_database(f"test_{uuid4().hex}", template=template)
     try:
         yield database

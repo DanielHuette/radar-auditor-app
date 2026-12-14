@@ -8,10 +8,11 @@ from pydantic.alias_generators import to_camel
 
 from radarauditor.collectors import (
     ads,
-    chatgpt_scraper,
+    bing_copilot,
     dataforseo_maps,
     google_ai_mode,
     listings,
+    llm_scraper,
     openai_price,
     paid_data,
     paid_rankings,
@@ -40,6 +41,7 @@ DATAFORSEO_LABS_ITEM_USD = Decimal("0.00012")
 DATAFORSEO_HISTORY_TASK_USD = Decimal("0.12")
 DATAFORSEO_HISTORY_ITEM_USD = Decimal("0.0012")
 DATAFORSEO_AI_MODE_USD = Decimal("0.0012")
+DATAFORSEO_BING_SERP_USD = Decimal("0.0012")
 DATAFORSEO_SERP_PAGE_USD = Decimal("0.0012")
 DATAFORSEO_MAPS_PAGE_USD = Decimal("0.0012")
 DATAFORSEO_PROFILE_USD = Decimal("0.003")
@@ -48,6 +50,7 @@ DATAFORSEO_REVIEWS_UNIT = 10
 DATAFORSEO_QUESTIONS_PER_UNIT_USD = Decimal("0.0015")
 DATAFORSEO_QUESTIONS_UNIT = 20
 DATAFORSEO_CHATGPT_USD = Decimal("0.0024")
+DATAFORSEO_GEMINI_USD = Decimal("0.0024")
 
 APIFY_IMAGE_USD = Decimal("0.0001")
 
@@ -118,6 +121,7 @@ def build_estimate(plan: Plan, settings: Settings) -> list[AuditEstimate]:
             DATAFORSEO_HISTORY_TASK_USD + DATAFORSEO_HISTORY_ITEM_USD * paid_data.HISTORY_MONTHS,
         ),
         (google_ai_mode.POST_PATH, plan.questions * plan.repeats, DATAFORSEO_AI_MODE_USD),
+        (bing_copilot.POST_PATH, plan.questions * plan.repeats, DATAFORSEO_BING_SERP_USD),
         *_priority_lines(plan),
     ]
     ads_price = ads.load_google_ads_price(settings.routes_path)
@@ -157,9 +161,14 @@ def _priority_lines(plan: Plan) -> list[tuple[str, int, Decimal]]:
             DATAFORSEO_QUESTIONS_PER_UNIT_USD * questions,
         ),
         (
-            task_post(chatgpt_scraper.SCRAPER_TASKS),
+            task_post(llm_scraper.CHATGPT_TASKS),
             plan.questions * plan.repeats,
             DATAFORSEO_CHATGPT_USD,
+        ),
+        (
+            task_post(llm_scraper.GEMINI_TASKS),
+            plan.questions * plan.repeats,
+            DATAFORSEO_GEMINI_USD,
         ),
     ]
 

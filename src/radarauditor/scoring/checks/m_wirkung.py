@@ -83,9 +83,31 @@ def search_console_clicks(raw: RawAudit, thresholds: Thresholds) -> CheckReturn:
     }
 
 
+def chatgpt_business_hub(raw: RawAudit, thresholds: Thresholds) -> CheckReturn:
+    access = raw.access
+    if access is None:
+        return not_measurable("no_access")
+    hub = access.business_hub
+    if hub is None:
+        return not_measurable("no_business_hub")
+    if hub.verified:
+        outcome = CheckOutcome.PASSED
+    elif hub.claimed:
+        outcome = CheckOutcome.PARTIAL
+    else:
+        outcome = CheckOutcome.FAILED
+    return outcome, {
+        "claimed": hub.claimed,
+        "verified": hub.verified,
+        "mentions": hub.mentions,
+        "website_clicks": hub.website_clicks,
+    }
+
+
 CHECKS: dict[str, CheckFunction] = {
     "m1": profile_actions,
     "m2": search_console_clicks,
+    "m3": chatgpt_business_hub,
 }
 
 

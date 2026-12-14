@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 import pytest
 from weasyprint import HTML  # type: ignore[import-untyped]
 
-from radarauditor.collectors.snapshot import RawAudit
+from radarauditor.collectors.snapshot import PageSpeedField, RawAudit
 from radarauditor.config import Settings
 from radarauditor.db.models import (
     Audit,
@@ -33,12 +33,13 @@ AUDIT_ID = UUID("00000000-0000-4000-8000-000000000002")
 PREVIOUS_AUDIT_ID = UUID("00000000-0000-4000-8000-000000000004")
 SALES_HEADINGS = [
     "So sichtbar sind Sie heute",
+    "Ladezeit am Handy",
     "Was KI-Assistenten über Sie sagen",
     "Ihre Wettbewerber im Vergleich",
     "Die drei Befunde, die Sie am meisten kosten",
     "Alle Befunde",
     "Was nicht gemessen wurde",
-    "Warum eine laufende Betreuung",
+    "Warum eine SEO-Betreuung",
     "Ihr Angebot",
     "Begriffe kurz erklärt",
 ]
@@ -87,7 +88,7 @@ def test_a_project_folder_that_cannot_be_written_is_a_reported_error(
 ) -> None:
     missing = report_settings.model_copy(update={"analysis_project_dir": tmp_path / "gone"})
 
-    with pytest.raises(RenderError, match="ANALYSIS_PROJECT_DIR"):
+    with pytest.raises(RenderError, match="REPORT_DIR"):
         report.build_sales_report(AUDIT_ID, report_repositories, missing)
 
     assert not (missing.radar_work_dir / "berichte").exists()
@@ -119,7 +120,7 @@ def test_sales_html_has_every_section_in_order(
     assert positions == sorted(positions)
     assert report_texts.offer_text in html
     assert report_texts.subscription_reason in html
-    assert "RepoCity · Daniel Hütte · Münster · repocity.speedofthespirit.dev" in html
+    assert "RepoCity · Daniel Hütte · Münster · repocity.io" in html
 
 
 def test_sales_context_draws_every_chart(
@@ -517,7 +518,7 @@ def test_every_reason_code_of_the_checks_has_customer_wording(report_settings: S
 def test_address_without_street_has_no_stray_comma(report_location: Location) -> None:
     empty = report_location.model_copy(update={"street": "", "postal_code": ""})
 
-    assert report._address(empty) == "Münster"  # noqa: SLF001
+    assert report.location_address(empty) == "Münster"
 
 
 def test_ranking_changes_mark_nationwide_keywords(
@@ -616,7 +617,7 @@ def test_every_report_says_on_the_cover_that_its_texts_come_from_artificial_inte
 
 
 def test_every_report_footer_carries_the_notice_on_each_page(report_html: str) -> None:
-    footer = f'repocity.speedofthespirit.dev" "\\A" "{AI_FOOTER_TEXT}";'
+    footer = f'repocity.io" "\\A" "{AI_FOOTER_TEXT}";'
 
     assert footer in report_html
 
@@ -652,3 +653,200 @@ def test_reply_drafts_claim_no_measurement_control(report_settings: Settings) ->
     ) in html
     assert "Kontrollschritt" not in html
     assert f'<meta name="keywords" content="{AI_METADATA_VALUE}">' in html
+
+
+def test_reports_go_to_the_report_folder_when_one_is_set(
+    settings: Settings, tmp_path: Path
+) -> None:
+    folder = tmp_path / "berichte" / "neu"
+    configured = settings.model_copy(update={"report_dir": folder})
+
+    path = report.deliverable_path(configured, AUDIT_ID, "Auswertung", "dach.de")
+
+    assert path == folder / "Auswertung_dach.de.pdf"
+    assert folder.is_dir()
+
+
+def _with_speed(raw: RawAudit, lab_ms: int, visitors: PageSpeedField | None) -> RawAudit:
+    assert raw.pagespeed is not None and raw.pagespeed.lab is not None
+    lab = raw.pagespeed.lab.model_copy(update={"lcp_ms": lab_ms})
+    speed = raw.pagespeed.model_copy(update={"lab": lab, "field_data": visitors})
+    return raw.model_copy(update={"pagespeed": speed})
+
+
+def _speed_result(results: list[CheckResult], **updates: object) -> list[CheckResult]:
+    return [
+        result.model_copy(update=updates) if result.check_id == "a2" else result
+        for result in results
+    ]
+
+
+@pytest.mark.parametrize(
+    ("lab_ms", "seconds", "level"),
+    [
+        (2500, Decimal("2.5"), "ok"),
+        (2501, Decimal("2.6"), "warn"),
+        (4000, Decimal("4.0"), "warn"),
+        (4001, Decimal("4.1"), "bad"),
+    ],
+)
+def test_mobile_speed_rates_the_time_to_main_content_by_googles_limits(
+    lab_ms: int,
+    seconds: Decimal,
+    level: str,
+    raw_audit_full: RawAudit,
+    report_check_results: list[CheckResult],
+    catalogue: Catalogue,
+) -> None:
+    raw = _with_speed(raw_audit_full, lab_ms, None)
+
+    speed = report.mobile_speed(raw, report_check_results, catalogue)
+
+    assert speed is not None
+    assert (speed.lab_seconds, speed.lab_level) == (seconds, level)
+    assert (speed.good_seconds, speed.poor_seconds) == (Decimal("2.5"), Decimal("4.0"))
+    assert (speed.performance, speed.runs) == (85, 5)
+    assert speed.visitor_seconds is None
+
+
+def test_mobile_speed_adds_real_visitors_with_their_own_rating(
+    raw_audit_full: RawAudit, report_check_results: list[CheckResult], catalogue: Catalogue
+) -> None:
+    visitors = PageSpeedField(scope="origin", lcp_ms=4200, cls=None, inp_ms=180)
+    raw = _with_speed(raw_audit_full, 2300, visitors)
+
+    speed = report.mobile_speed(raw, report_check_results, catalogue)
+
+    assert speed is not None
+    assert (speed.lab_seconds, speed.lab_level) == (Decimal("2.3"), "ok")
+    assert (speed.visitor_scope, speed.visitor_seconds, speed.visitor_level) == (
+        "origin",
+        Decimal("4.2"),
+        "bad",
+    )
+
+
+def test_mobile_speed_shows_no_visitors_when_google_has_no_loading_time_of_them(
+    raw_audit_full: RawAudit, report_check_results: list[CheckResult], catalogue: Catalogue
+) -> None:
+    visitors = PageSpeedField(scope="url", lcp_ms=None, cls=0.05, inp_ms=150)
+    raw = _with_speed(raw_audit_full, 2300, visitors)
+
+    speed = report.mobile_speed(raw, report_check_results, catalogue)
+
+    assert speed is not None
+    assert (speed.visitor_scope, speed.visitor_seconds, speed.visitor_level) == (None, None, None)
+
+
+@pytest.mark.parametrize(
+    "updates",
+    [
+        {"verdict_data_ok": False},
+        {"outcome": CheckOutcome.NOT_MEASURABLE},
+    ],
+)
+def test_mobile_speed_needs_a_controlled_measurement(
+    updates: dict[str, object],
+    raw_audit_full: RawAudit,
+    report_check_results: list[CheckResult],
+    catalogue: Catalogue,
+) -> None:
+    results = _speed_result(report_check_results, **updates)
+
+    assert report.mobile_speed(raw_audit_full, results, catalogue) is None
+
+
+def test_mobile_speed_needs_the_check_result(
+    raw_audit_full: RawAudit, report_check_results: list[CheckResult], catalogue: Catalogue
+) -> None:
+    results = [result for result in report_check_results if result.check_id != "a2"]
+
+    assert report.mobile_speed(raw_audit_full, results, catalogue) is None
+
+
+def test_mobile_speed_needs_the_runs_of_the_measurement(
+    raw_audit_full: RawAudit, report_check_results: list[CheckResult], catalogue: Catalogue
+) -> None:
+    assert raw_audit_full.pagespeed is not None
+    older = raw_audit_full.pagespeed.model_copy(update={"lab": None})
+
+    assert report.mobile_speed(None, report_check_results, catalogue) is None
+    assert (
+        report.mobile_speed(
+            raw_audit_full.model_copy(update={"pagespeed": older}), report_check_results, catalogue
+        )
+        is None
+    )
+
+
+def test_sales_report_shows_the_loading_time_on_phones_with_its_source(
+    report_repositories: MagicMock, report_settings: Settings, tmp_path: Path
+) -> None:
+    html = sales_html(report_repositories, report_settings, tmp_path)
+
+    section = html[html.index("<h2>Ladezeit am Handy</h2>") : html.index("<h2>Was KI-Assistenten")]
+    assert "2,1 Sekunden <span>gut</span>" in section
+    assert "Nach diesen Werten echter Besucher bewertet Google Ihre Seite." in section
+    assert "2,3 s" in section
+    assert "verschiedenen Einschätzungen" not in section
+    assert "85 von 100" in section
+    assert "(diese Seite): Bei 3 von 4 Besuchen stand der Hauptinhalt spätestens nach" in section
+    assert "2,1 s" in section
+    assert "gut bis 2,5 Sekunden, verbessern bis 4,0 Sekunden, darüber schlecht" in section
+    assert (
+        "„53 % der Besuche am Handy werden abgebrochen, wenn eine Seite länger als 3 Sekunden "
+        "lädt.“ – Google, The need for mobile speed, 08.09.2016." in section
+    )
+
+
+def test_sales_report_says_when_google_has_no_real_visitor_data(
+    report_repositories: MagicMock, report_settings: Settings, tmp_path: Path
+) -> None:
+    context = report.sales_report_context(AUDIT_ID, report_repositories, report_settings, tmp_path)
+    assert context.mobile_speed is not None
+    without_visitors = context.mobile_speed.model_copy(
+        update={"visitor_scope": None, "visitor_seconds": None, "visitor_level": None}
+    )
+
+    html = render_template(
+        report_settings.templates_dir / "report",
+        "sales.html",
+        {"report": context.model_copy(update={"mobile_speed": without_visitors})},
+    )
+
+    assert "zu wenige Besuche gesammelt, um Werte echter Besucher zu zeigen" in html
+    assert "2,3 Sekunden <span>gut</span>" in html
+    assert "So lange dauerte es in unserer Messung" in html
+
+
+def test_sales_report_leaves_out_the_loading_time_without_a_controlled_measurement(
+    report_repositories: MagicMock, report_settings: Settings, tmp_path: Path
+) -> None:
+    report_repositories.check_results.return_value = _speed_result(
+        report_repositories.check_results.return_value, verdict_evaluation_ok=False
+    )
+
+    html = sales_html(report_repositories, report_settings, tmp_path)
+
+    assert "Ladezeit am Handy" not in html
+
+
+def test_the_headline_follows_real_visitors_and_names_a_different_measurement(
+    report_repositories: MagicMock, report_settings: Settings, tmp_path: Path
+) -> None:
+    context = report.sales_report_context(AUDIT_ID, report_repositories, report_settings, tmp_path)
+    assert context.mobile_speed is not None
+    slow_lab = context.mobile_speed.model_copy(
+        update={"lab_seconds": Decimal("14.5"), "lab_level": "bad"}
+    )
+
+    html = render_template(
+        report_settings.templates_dir / "report",
+        "sales.html",
+        {"report": context.model_copy(update={"mobile_speed": slow_lab})},
+    )
+
+    assert (slow_lab.rated_seconds, slow_lab.rated_level) == (Decimal("2.1"), "ok")
+    assert "2,1 Sekunden <span>gut</span>" in html
+    assert "14,5 s" in html
+    assert "die echten Besucher kommen hier zu verschiedenen Einschätzungen" in html

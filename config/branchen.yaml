@@ -1,13 +1,3 @@
-# Branchengruppen: einzige Quelle für Branchen in Server, Berichten und App.
-# id: wird beim Kunden gespeichert und ist Schlüssel in prognose.yaml (enquiry_rate_by_industry).
-# label: Anzeige in App, Bericht und Export.
-# examples: Betriebe der Gruppe, in der App neben dem Namen gezeigt, damit die Wahl schnell geht.
-# services: typische Leistungen; die App schlägt daraus Suchbegriffe "<Leistung> <Ort>" vor.
-# question_term: männliches Hauptwort für die Empfehlungsfragen in fragen.yaml
-#   ("Wer ist ein guter {industry} in {city}?").
-# google_types: Kategorien des Google-Profils (Places API (New), Tabellen A und B der Ortstypen),
-#   an denen die Prüfung nur mit Website-Adresse die Gruppe erkennt; jede Kategorie gehört zu
-#   höchstens einer Gruppe.
 groups:
   - id: bauhandwerk
     label: Bauhandwerk
@@ -87,7 +77,6 @@ groups:
     services: [Künstler, Atelier, Kunst kaufen]
     question_term: Künstler
     google_types: [art_studio, art_gallery]
-# Früher gespeicherte Branchen, beim Lesen auf eine Gruppe abgebildet (klein geschrieben).
 legacy:
   handwerk: bauhandwerk
   medizin: arzt_zahnarzt

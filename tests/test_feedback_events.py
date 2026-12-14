@@ -1,9 +1,3 @@
-"""Tests for the wording of the feedback after every measurement.
-
-Context: Pure functions and models; no files, no network. | Input: Reasons and events. |
-Output: Assertions.
-"""
-
 from datetime import UTC, datetime
 
 import pytest
@@ -93,12 +87,10 @@ def test_results_carry_the_german_words_of_the_decision() -> None:
 def test_plain_reason_turns_technical_errors_into_everyday_words(
     error: str | BaseException | None, expected: str
 ) -> None:
-    """Known errors get a plain sentence, unknown ones keep their text behind a clear label."""
     assert plain_reason(error) == expected
 
 
 def test_reason_of_code_explains_the_codes_of_the_checks() -> None:
-    """A check that found nothing to measure names why, in plain German."""
     assert reason_of_code("no_website") == "Die Website konnte nicht gelesen werden"
     assert reason_of_code("directory_not_checked") == "Das Verzeichnis wurde nicht abgefragt"
     assert (
@@ -108,7 +100,6 @@ def test_reason_of_code_explains_the_codes_of_the_checks() -> None:
 
 
 def test_failure_line_names_route_checks_and_reason() -> None:
-    """The line lists the first three checks and counts the rest."""
     event = _route_event(_checks(5))
 
     assert failure_line(event) == (
@@ -118,26 +109,22 @@ def test_failure_line_names_route_checks_and_reason() -> None:
 
 
 def test_failure_line_with_three_checks_lists_them_all() -> None:
-    """Exactly three checks need no counting."""
     assert failure_line(_route_event(_checks(3))).startswith(
         "Google-Suche (Nr 8 j8, Nr 9 j9, Nr 10 j10): "
     )
 
 
 def test_failure_line_with_four_checks_counts_the_fourth() -> None:
-    """One check more than three is counted, not listed."""
     assert failure_line(_route_event(_checks(4))).startswith(
         "Google-Suche (Nr 8 j8, Nr 9 j9, Nr 10 j10 und 1 weitere): "
     )
 
 
 def test_failure_line_without_reason_says_so() -> None:
-    """A failure never goes out without a reason."""
     assert failure_line(_route_event(_checks(1), reason=None)).endswith(": Grund unbekannt")
 
 
 def test_check_line_names_number_id_name_and_reason() -> None:
-    """A check line reads like the note of the board."""
     event = AuditEvent(
         time=NOW,
         kind="check",

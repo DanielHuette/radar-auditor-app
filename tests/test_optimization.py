@@ -1,9 +1,3 @@
-"""Optimisation: targets, WordPress client, optimize drafts with the fake CLI, apply with fakes.
-
-Context: Supabase is a MagicMock, WordPress and Google are respx routes, Claude Code is the fake
-CLI of tests/fixtures. | Input: Fixtures. | Output: Assertions.
-"""
-
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -17,12 +11,14 @@ import respx
 from conftest import CUSTOMER_ID, FIXED_TIME, JobFactory
 from pydantic import SecretStr
 
+from radarauditor.collectors.snapshot import RawAudit
 from radarauditor.config import Settings
 from radarauditor.db.crm import CrmOrder, CrmProduct, CrmQuote, CrmQuoteItem
 from radarauditor.db.models import (
     Audit,
     AuditPurpose,
     AuditStatus,
+    Customer,
     CustomerAccess,
     Job,
     JobKind,
@@ -112,7 +108,6 @@ def apply_job(make_job: JobFactory) -> Job:
 
 @pytest.fixture
 def order_repositories(fake_repositories: MagicMock) -> MagicMock:
-    """CRM order with one quote position, WordPress access with password, no profile access."""
     fake_repositories.crm_order.return_value = CrmOrder(
         id=ORDER_ID,
         number="AU-2026-0003",
@@ -160,9 +155,6 @@ def mock_wordpress(plugin_namespace: str | None = "rankmath/v1") -> None:
     respx.get(f"{API}/wp/v2/posts").respond(200, json=[])
 
 
-# Targets -----
-
-
 def test_parse_target_reads_every_form() -> None:
     page = parse_target("wordpress:page:42:meta_description")
     assert (page.system, page.wordpress_type, page.wordpress_id, page.wordpress_field) == (
@@ -191,9 +183,6 @@ def test_parse_target_reads_every_form() -> None:
 def test_parse_target_rejects_unknown_forms(text: str) -> None:
     with pytest.raises(ValueError):
         parse_target(text)
-
-
-# WordPress client -----
 
 
 def test_site_root_adds_scheme_and_drops_slash() -> None:
@@ -263,9 +252,6 @@ async def test_update_seo_per_plugin() -> None:
         await client.update_seo(None, "page", 42, "meta_title", "Neu")
     )
     assert yoast.call_count == 2
-
-
-# Optimize: drafts -----
 
 
 @respx.mock
@@ -510,9 +496,6 @@ async def test_materialise_needs_an_audit(
     assert not (tmp_path / "job").exists()
 
 
-# Monthly service -----
-
-
 def _monthly_raw() -> str:
     from radarauditor.collectors.snapshot import PlaceSnapshot, RawAudit
 
@@ -555,7 +538,6 @@ def _monthly_raw() -> str:
 
 @pytest.fixture
 def monthly_repositories(order_repositories: MagicMock, sample_audit: Audit) -> MagicMock:
-    """A monthly audit of the subscription with reviews read in the browser."""
     order_repositories.audit.return_value = sample_audit.model_copy(
         update={"purpose": AuditPurpose.MONTHLY, "status": AuditStatus.REPORTED}
     )
@@ -601,11 +583,53 @@ async def test_the_monthly_service_hands_new_unanswered_reviews_and_profile_fact
     assert seen["letzte_pruefung"] == "2026-09-01T00:00:00Z"
     assert seen["profil"]["has_opening_hours"] is False
     assert seen["profil"]["post_ages_days"] == [120]
+    assert seen["paket"] == "basis"
     assert [draft.target for draft in drafts] == [item["target"] for item in changes]
     kind, payload = monthly_repositories.new_event.call_args.args
     assert kind == prepare.DRAFTED_EVENT
     assert payload["purpose"] == "monthly"
     assert payload["audit_id"] == str(order_job.audit_id)
+
+
+async def test_the_monthly_service_of_betreuung_plus_says_plus(
+    monthly_repositories: MagicMock, settings: Settings, order_job: Job
+) -> None:
+    monthly_repositories.crm_products.return_value = [
+        CrmProduct(id=PRODUCT_ID, name="Sichtbarkeits-Betreuung Plus", service_number="L02.5")
+    ]
+    seen: dict[str, Any] = {}
+
+    def write(folder: Path, current: Settings) -> None:
+        seen.update(json.loads((folder / prepare.MONTHLY_FILE).read_text(encoding="utf-8")))
+        monthly_writer([])(folder, current)
+
+    await optimize_order(order_job, monthly_repositories, settings, runner=write)
+
+    assert seen["paket"] == "plus"
+
+
+@pytest.mark.parametrize(
+    ("numbers", "package"),
+    [
+        (["L02.5"], "plus"),
+        (["L02.4"], "basis"),
+        (["L02.4", "L02.5"], "plus"),
+        ([None], "basis"),
+        ([], "basis"),
+    ],
+)
+def test_service_package_follows_the_ordered_products(
+    numbers: list[str | None], package: str
+) -> None:
+    order = MagicMock(
+        items=[
+            MagicMock(product=CrmProduct(id=PRODUCT_ID, name="x", service_number=number))
+            for number in numbers
+        ]
+        + [MagicMock(product=None)]
+    )
+
+    assert prepare.service_package(order) == package
 
 
 async def test_a_sales_optimize_job_gets_no_monthly_file(
@@ -629,9 +653,6 @@ def test_monthly_drafts_never_touch_the_website(tmp_path: Path) -> None:
 
     with pytest.raises(OptimizationError, match="the monthly service drafts no website changes"):
         validate_drafts(tmp_path, ORDER_ID, None)
-
-
-# Apply -----
 
 
 def outcomes(repositories: MagicMock) -> dict[str, tuple[OptimizationChangeStatus, str | None]]:
@@ -794,9 +815,6 @@ async def test_apply_without_order_id_is_an_error(
         )
 
 
-# Worker -----
-
-
 async def test_worker_dispatches_optimize_and_apply(
     fake_repositories: MagicMock,
     settings: Settings,
@@ -850,3 +868,91 @@ async def test_owner_reviews_keep_the_review_id_for_replies() -> None:
     reviews = await access_collector.owner_reviews("ya29.token", LOCATION)
 
     assert reviews[0]["reviewId"] == "r1"
+
+
+async def test_betreuung_plus_gets_the_link_sources(
+    monthly_repositories: MagicMock, settings: Settings, order_job: Job
+) -> None:
+    monthly_repositories.crm_products.return_value = [
+        CrmProduct(id=PRODUCT_ID, name="Sichtbarkeits-Betreuung Plus", service_number="L02.5")
+    ]
+    seen: dict[str, Any] = {}
+
+    async def links(audit: Audit, raw: RawAudit | None) -> prepare.LinkInput:
+        return prepare.LinkInput(
+            verfuegbar=True,
+            quellen=[prepare.LinkSource(domain="verband.de", rank=100, verlinkt_auf=["a.de"])],
+        )
+
+    def write(folder: Path, current: Settings) -> None:
+        seen.update(json.loads((folder / prepare.LINKS_FILE).read_text(encoding="utf-8")))
+        monthly_writer([])(folder, current)
+
+    await optimize_order(order_job, monthly_repositories, settings, runner=write, link_search=links)
+
+    assert seen == {
+        "verfuegbar": True,
+        "grund": "",
+        "quellen": [{"domain": "verband.de", "rank": 100, "verlinkt_auf": ["a.de"]}],
+    }
+
+
+async def test_betreuung_basis_gets_no_link_file(
+    monthly_repositories: MagicMock, settings: Settings, order_job: Job
+) -> None:
+    seen: list[bool] = []
+
+    def write(folder: Path, current: Settings) -> None:
+        seen.append((folder / prepare.LINKS_FILE).exists())
+        monthly_writer([])(folder, current)
+
+    await optimize_order(order_job, monthly_repositories, settings, runner=write)
+
+    assert seen == [False]
+
+
+async def test_paid_link_search_reports_why_it_could_not_run(
+    fake_repositories: MagicMock,
+    settings: Settings,
+    sample_audit: Audit,
+    sample_customer: Customer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    search = prepare.paid_link_search(fake_repositories, settings)
+    fake_repositories.customer.return_value = sample_customer.model_copy(update={"website": None})
+
+    assert await search(sample_audit, None) == prepare.LinkInput(
+        verfuegbar=False, grund=prepare.NO_OWN_WEBSITE
+    )
+
+    fake_repositories.customer.return_value = sample_customer
+    assert await search(sample_audit, None) == prepare.LinkInput(
+        verfuegbar=False, grund=prepare.NO_COMPETITOR_WEBSITES
+    )
+
+
+async def test_paid_link_search_without_credentials_says_so(
+    fake_repositories: MagicMock,
+    settings: Settings,
+    sample_audit: Audit,
+    sample_customer: Customer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        worker, "read_worker_settings", lambda repositories: worker.WorkerSettings()
+    )
+    fake_repositories.customer.return_value = sample_customer
+    raw = RawAudit.model_validate_json(_monthly_raw())
+    rival = (
+        raw.place.model_copy(update={"website": "https://rivale.example/"}) if raw.place else None
+    )
+    assert rival is not None
+    raw = raw.model_copy(update={"competitor_places": [rival]})
+    search = prepare.paid_link_search(
+        fake_repositories, settings.model_copy(update={"dataforseo_login": None})
+    )
+
+    answer = await search(sample_audit, raw)
+
+    assert answer.verfuegbar is False
+    assert answer.grund != ""

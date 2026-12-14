@@ -1,14 +1,3 @@
-"""Potential points and expected extra enquiries per check result.
-
-Context: Runs at scoring time right after evaluate. potential_points is how many points the total
-score gains when this one check passes, computed with the evaluator's own scoring. The forecast
-gain (enquiries after optimisation minus today) assumes every open check is fixed, so it is spread
-over the open checks in proportion to their potential; the uplifts of an audit add up to the
-forecast gain. Passed, skipped and not measurable checks get zero.
-Input: CheckResults, Catalogue, forecast gain as a low-high range.
-Output: CheckResults with potential_points, uplift_low and uplift_high set.
-"""
-
 from collections.abc import Mapping
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -26,16 +15,6 @@ Uplift = tuple[Decimal, Decimal]
 
 
 def potential_points(results: list[CheckResult], catalogue: Catalogue) -> dict[str, Decimal]:
-    """Points of the 0-100 total score each check adds when it passes.
-
-    Args:
-        results: Check results of one audit.
-        catalogue: Validated catalogue with the area weights.
-
-    Returns:
-        Potential per check id, two decimal places; zero for checks that are not failed or
-        partial and for checks in areas of weight 0.
-    """
     before = total_fraction(results, catalogue)
     potentials: dict[str, Decimal] = {}
     for index, result in enumerate(results):
@@ -52,19 +31,6 @@ def potential_points(results: list[CheckResult], catalogue: Catalogue) -> dict[s
 def distribute_uplift(
     potentials: Mapping[str, Decimal], gain: tuple[float, float]
 ) -> dict[str, Uplift]:
-    """Spread the forecast gain over the checks in proportion to their potential.
-
-    Args:
-        potentials: Potential points per check id.
-        gain: Additional enquiries per month after optimisation, low and high, low <= high.
-
-    Returns:
-        Low and high extra enquiries per month per check id, one decimal place; zero for every
-        check when no check has potential.
-
-    Raises:
-        ValueError: If the gain is negative or low exceeds high.
-    """
     low, high = gain
     if low < 0 or high < low:
         raise ValueError(f"gain must be an ordered non-negative range, got {gain}")
@@ -85,19 +51,6 @@ def _share(gain: Decimal, potential: Decimal, total: Decimal) -> Decimal:
 def with_potential(
     results: list[CheckResult], catalogue: Catalogue, gain: tuple[float, float]
 ) -> list[CheckResult]:
-    """Return copies of the results with potential points and uplift filled in.
-
-    Args:
-        results: Check results of one audit.
-        catalogue: Validated catalogue with the area weights.
-        gain: Additional enquiries per month after optimisation, low and high.
-
-    Returns:
-        The results in the same order with potential_points, uplift_low and uplift_high set.
-
-    Raises:
-        ValueError: If the gain is negative or low exceeds high.
-    """
     potentials = potential_points(results, catalogue)
     uplifts = distribute_uplift(potentials, gain)
     return [

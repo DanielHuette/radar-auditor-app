@@ -102,6 +102,14 @@ class AgentFetch(BaseModel):
     error: str | None = None
 
 
+class LlmsTxt(BaseModel):
+    status: int | None
+    is_text: bool = False
+    has_title: bool = False
+    links: int = 0
+    error: str | None = None
+
+
 class WebsiteSnapshot(BaseModel):
     start_url: HttpUrl
     uses_https: bool
@@ -123,6 +131,7 @@ class WebsiteSnapshot(BaseModel):
     sitemap_probes: list[UrlProbe] | None = None
     variant_probes: list[UrlProbe] | None = None
     agent_fetches: list[AgentFetch] | None = None
+    llms_txt: LlmsTxt | None = None
 
 
 FieldScope = Literal["url", "origin"]
@@ -322,6 +331,13 @@ class AnalyticsSnapshot(BaseModel):
     key_events: int
 
 
+class BusinessHubStatus(BaseModel):
+    claimed: bool = False
+    verified: bool = False
+    mentions: int | None = None
+    website_clicks: int | None = None
+
+
 class AccessSnapshot(BaseModel):
     profile_metrics: dict[str, int] = Field(default_factory=dict)
     profile_metrics_previous: dict[str, int] = Field(default_factory=dict)
@@ -329,6 +345,7 @@ class AccessSnapshot(BaseModel):
     search_totals: dict[str, float] = Field(default_factory=dict)
     analytics: AnalyticsSnapshot | None = None
     owner_reviews: list[dict[str, object]] = Field(default_factory=list)
+    business_hub: BusinessHubStatus | None = None
     collected_at: datetime
 
 

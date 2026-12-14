@@ -1,5 +1,5 @@
-{% set ai_metadata_value = "Erstellt mit künstlicher Intelligenz" %}
-{% set ai_footer_text = "Die Texte dieses Berichts wurden mit künstlicher Intelligenz erstellt." %}
+{% set ai_metadata_value = report.ai_metadata if report.ai_metadata is defined else "Erstellt mit künstlicher Intelligenz" %}
+{% set ai_footer_text = report.ai_footer if report.ai_footer is defined else "Die Texte dieses Berichts wurden mit künstlicher Intelligenz erstellt." %}
 <!doctype html>
 <html lang="de">
 <head>

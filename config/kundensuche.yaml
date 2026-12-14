@@ -1,22 +1,3 @@
-# Kundensuche: Merkmale eines vernachlässigten Google-Profils, ihre Punkte und Schwellwerte und die
-# Kontaktwege mit ihrer Rechtslage. Einzige Quelle für den Server; die App zeigt, was der Server je
-# Treffer speichert. Begründung der Kontaktwege mit Quellen: Dokumentation/KONTAKTWEGE.de.md.
-#
-# Nur Merkmale, die die Textsuche der Places API (New) wirklich liefert: websiteUri,
-# regularOpeningHours, nationalPhoneNumber, photos (höchstens 10 je Betrieb, ohne Datum),
-# userRatingCount und businessStatus. Antworten des Inhabers auf Bewertungen und das Alter der Fotos
-# liefert sie nicht; beides misst erst ein Audit (Prüfungen g4 und f8).
-#
-# signals: je Merkmal die Punkte und der Satzteil für die Begründung. {photos}, {reviews} und
-#   {median} werden mit den Zahlen des Betriebs und der Liste gefüllt.
-# thresholds:
-#   few_photos_below: weniger Fotos als diese Zahl gelten als "wenige Fotos"
-#   few_reviews_share: weniger Bewertungen als dieser Anteil des Medians der Liste gelten als "wenige"
-#   few_reviews_min_median: unter diesem Median der Liste wird nicht verglichen (zu wenig Bewertungen)
-# max_pages: Seiten der Textsuche je Suche, je Seite höchstens 20 Betriebe und eine Abfrage der Quelle
-#   "prospect_search" (eigenes Tages- und Monatslimit in den Einstellungen); Google liefert höchstens 60.
-# contact_ways: in dieser Reihenfolge je Treffer gezeigt; status allowed, uncertain oder forbidden;
-#   needs: address oder phone, wenn der Weg die Anschrift oder die Nummer braucht.
 
 max_pages: 3
 

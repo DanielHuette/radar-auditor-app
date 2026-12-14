@@ -1,0 +1,58 @@
+{% extends "_layout.html" %}
+{% block title %}Verzeichniseinträge {{ report.customer_name }}{% endblock %}
+{% block kind %}Verzeichniseinträge zum Eintragen{% endblock %}
+{% block meta %}Aus der Prüfung vom {{ report.audit_date|date }}{% endblock %}
+{% block ai_notice %}Dieses Blatt stellt ein Programm aus den Messwerten der Prüfung zusammen; es enthält keine Texte von künstlicher Intelligenz.{% endblock %}
+{% block cover_body %}
+<p class="introduction">In jedem Verzeichnis stehen dieselben Daten, Zeichen für Zeichen gleich. Abweichungen bei Name, Adresse oder Telefonnummer schwächen die Sichtbarkeit in Karten und Suchmaschinen.</p>
+{% endblock %}
+
+{% block content %}
+<section class="keep-together">
+  <h2>Diese Daten überall gleich eintragen</h2>
+  <table>
+    <tr><th>Name</th><td>{{ report.business.name }}</td></tr>
+    <tr><th>Straße</th><td>{{ report.business.street or "bitte ergänzen" }}</td></tr>
+    <tr><th>Postleitzahl und Ort</th><td>{{ report.business.postal_code }} {{ report.business.city }}</td></tr>
+    <tr><th>Telefon</th><td>{{ report.business.phone or "bitte ergänzen" }}</td></tr>
+    <tr><th>Webseite</th><td>{{ report.business.website or "keine" }}</td></tr>
+    <tr><th>Branche</th><td>{{ report.business.industry }}</td></tr>
+    <tr><th>Öffnungszeiten</th><td>wie im Google-Unternehmensprofil</td></tr>
+    {% if report.business.description %}<tr><th>Beschreibung</th><td>{{ report.business.description }}</td></tr>{% endif %}
+  </table>
+</section>
+
+<section>
+  <h2>Gefundene Lücken: {{ report.tasks|length }}</h2>
+  {% if not report.tasks %}
+  <p>In den geprüften Verzeichnissen fehlt kein Eintrag und keiner weicht ab.</p>
+  {% endif %}
+  {% for task in report.tasks %}
+  <div class="finding keep-together">
+    <h3>{{ task.directory }}: {{ task.action }}</h3>
+    <p>{{ task.reason }}</p>
+    {% if task.listing_url %}<p><span class="label">Vorhandener Eintrag:</span> {{ task.listing_url }}</p>{% endif %}
+    {% if task.signup_url %}<p><span class="label">Hier eintragen:</span> {{ task.signup_url }}</p>{% endif %}
+    {% if task.note %}<p><span class="label">Hinweis:</span> {{ task.note }}</p>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+
+{% if report.unchecked %}
+<section>
+  <h2>Ohne Messung: bitte selbst nachsehen</h2>
+  {% for task in report.unchecked %}
+  <div class="finding keep-together">
+    <h3>{{ task.directory }}</h3>
+    {% if task.signup_url %}<p><span class="label">Hier eintragen:</span> {{ task.signup_url }}</p>{% endif %}
+    {% if task.note %}<p><span class="label">Hinweis:</span> {{ task.note }}</p>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="keep-together">
+  <h2>Vorsicht bei Angeboten</h2>
+  <p>Grundeinträge sind kostenlos. Nach einem Eintrag melden sich oft Verkäufer mit bezahlten Paketen oder es kommen Schreiben, die wie Rechnungen aussehen. Nichts davon ist für die Sichtbarkeit nötig; bitte nichts unterschreiben oder bezahlen, ohne Rücksprache.</p>
+</section>
+{% endblock %}

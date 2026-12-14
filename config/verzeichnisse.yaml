@@ -1,4 +1,3 @@
-# German directories checked for a listing. Each entry: name, search URL pattern, selectors used by collectors/directories.py.
 directories:
   - name: Google Unternehmensprofil
     kind: core
@@ -34,7 +33,6 @@ directories:
     kind: social
   - name: Wikidata
     kind: entity
-# Fachverzeichnisse je Branchengruppe (Prüfung h4), gelesen von collectors/listings.py.
 industry_specific:
   bauhandwerk: [MyHammer, Check24 Profis, Handwerkskammer, Innung]
   haustechnik: [MyHammer, Check24 Profis, Handwerkskammer, Innung]
@@ -48,8 +46,6 @@ industry_specific:
   recht_steuern_beratung: [Anwalt.de, Steuerberater.de]
   handel_dienstleistung: [ImmobilienScout24 Anbieter]
   kunst_kreativ: [Berufsverband Bildender Künstler (BBK), KünstlerinnenForum MünsterLand, Kunst am Rand (Stadt Münster)]
-# Bewertungsportale (Prüfung g7), festgelegt von Daniel am 10.11.2026: für jeden Betrieb die Portale
-# unter alle, dazu die der Branchengruppe; kununu ist gestrichen.
 bewertungsportale:
   alle: [Trustpilot, ProvenExpert, Werkenntdenbesten, GoLocal, Yelp]
   branchen:
@@ -60,9 +56,6 @@ bewertungsportale:
     haustechnik: [MyHammer, Check24 Profis]
     holz_innenausbau: [MyHammer, Check24 Profis]
     recht_steuern_beratung: [Anwalt.de]
-# Wo ein Portal im Netz steht. site: Adresse der Seiten (Google-Suche site:), hosts: Wörter im
-# Adressnamen bei Kammern und Innungen, die es je Region gibt, path: Pfadteil der Seiten,
-# cities: Portal gilt nur für Betriebe in diesen Orten.
 portale:
   Trustpilot: {site: trustpilot.com}
   ProvenExpert: {site: provenexpert.com}

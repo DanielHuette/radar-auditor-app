@@ -11,6 +11,7 @@ from radarauditor.scoring.catalog import (
     PROVIDER_SECTIONS,
     SOURCE_LIST,
     Catalogue,
+    check_names,
     checks_for_context,
     find_check,
     load_catalogue,
@@ -18,6 +19,7 @@ from radarauditor.scoring.catalog import (
 
 CONFIG = Path(__file__).resolve().parent.parent / "config"
 SECTION_ORDER = ["google", "bing", "apple", "openai", "anthropic", "ads"]
+QUICK_CHECK_COUNT = 40
 OFFICIAL_SOURCE = "https://developers.google.com/search/docs/essentials/technical"
 
 
@@ -133,6 +135,7 @@ REAL_CATALOGUE_IDS = {
         "a13",
         "a7",
         "b5",
+        "b23",
         "c4",
         "i1",
         "f1",
@@ -150,6 +153,8 @@ REAL_CATALOGUE_IDS = {
         "j4",
         "j5",
         "j6",
+        "k8",
+        "k9",
         "j8",
         "c12",
         "j9",
@@ -173,11 +178,15 @@ REAL_CATALOGUE_IDS = {
         "b20",
         "b21",
         "b22",
+        "b24",
+        "b25",
         "j7",
         "h2",
+        "k10",
+        "k11",
     ],
     "apple": ["h1"],
-    "openai": ["a15", "a16", "k1", "k2"],
+    "openai": ["a15", "a16", "k1", "k2", "m3"],
     "anthropic": ["a17", "a18", "k6", "k7"],
     "ads": ["p1", "p3", "p4", "p5", "p2", "p6"],
 }
@@ -193,7 +202,7 @@ def test_real_catalogue_holds_exactly_the_ids_of_the_build_order(
 
 def test_real_catalogue_only_the_paid_visibility_checks_are_infos(catalogue: Catalogue) -> None:
     infos = {check.id for area in catalogue.areas for check in area.checks if check.kind == "info"}
-    assert infos == set(REAL_CATALOGUE_IDS["ads"]) | {"j3", "k1", "k2", "k6", "k7"}
+    assert infos == set(REAL_CATALOGUE_IDS["ads"]) | {"j3", "b24"}
     assert not any(
         check.counts_in_score
         for area in catalogue.areas
@@ -486,3 +495,32 @@ def test_the_shipped_catalogue_keeps_the_assistants_at_their_old_share() -> None
 def test_the_shipped_meta_ads_check_counts_as_paid() -> None:
     catalogue = load_catalogue(CONFIG / "pruefkatalog.yaml")
     assert find_check(catalogue, "p2").requires_paid is True
+
+
+def test_check_names_list_every_area_and_check_in_catalogue_order() -> None:
+    catalogue = load_catalogue(CONFIG / "pruefkatalog.yaml")
+
+    names = check_names(catalogue)
+
+    areas = names["areas"]
+    assert isinstance(areas, list)
+    assert [area["id"] for area in areas] == [area.id for area in catalogue.areas]
+    first = catalogue.areas[0].checks[0]
+    assert areas[0]["name"] == catalogue.areas[0].name
+    assert areas[0]["checks"][0] == {
+        "id": first.id,
+        "name": first.name,
+        "quick_check": first.quick_check,
+    }
+    assert sum(len(area["checks"]) for area in areas) == sum(
+        len(area.checks) for area in catalogue.areas
+    )
+
+
+def test_the_quick_check_covers_only_checks_without_costs_per_run() -> None:
+    catalogue = load_catalogue(CONFIG / "pruefkatalog.yaml")
+    quick = [check for area in catalogue.areas for check in area.checks if check.quick_check]
+
+    assert len(quick) == QUICK_CHECK_COUNT
+    assert all(not check.requires_paid and not check.requires_access for check in quick)
+    assert {check.measurement for check in quick} == {"crawler", "pagespeed", "places"}

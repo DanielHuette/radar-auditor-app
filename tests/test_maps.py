@@ -1,9 +1,3 @@
-"""Tests for reading Google Maps in the shared browser.
-
-Context: Unit tests on the fake browser with saved Maps pages; no Chromium, no network. |
-Input: tests/fixtures/maps. | Output: Assertions.
-"""
-
 from datetime import date
 
 import pytest
@@ -30,7 +24,6 @@ def _page(name: str) -> str:
 async def test_read_profile_opens_reviews_sorted_by_newest_and_info(
     fake_browser: BrowserFactory,
 ) -> None:
-    """A known place id opens the profile; reviews are sorted, scrolled and expanded."""
     reviews = FakeDocument(_page("place_hollenbeck_reviews.html"), url=PLACE_URL)
     fake = fake_browser(
         [
@@ -66,7 +59,6 @@ async def test_read_profile_opens_reviews_sorted_by_newest_and_info(
 async def test_read_profile_picks_the_business_from_a_result_list(
     fake_browser: BrowserFactory,
 ) -> None:
-    """A name search that lists several businesses opens the matching one."""
     overview = "<div role='main'><h1>Dachdeckerei Hollenbeck GmbH</h1></div>"
     fake = fake_browser(
         [FakeDocument(_page("search_dachdecker_muenster.html")), FakeDocument(overview)]
@@ -115,7 +107,6 @@ async def test_read_profile_raises_on_a_bot_check(fake_browser: BrowserFactory) 
 
 
 async def test_search_listings_searches_from_the_given_point(fake_browser: BrowserFactory) -> None:
-    """The map is centred on the point and the tab reports it as the device location."""
     fake = fake_browser([FakeDocument(_page("search_dachdecker_muenster.html"))])
 
     async with fake.service as service:
@@ -154,22 +145,17 @@ def test_profile_target_start_urls() -> None:
 
 
 class _BrokenControl:
-    """Locator whose click times out, as a control Google renamed would."""
-
     @property
     def first(self) -> "_BrokenControl":
-        """Return the locator itself."""
         return self
 
     async def click(self, timeout: int | None = None) -> None:
-        """Fail like Playwright after the timeout."""
         raise PlaywrightError("Timeout 5000ms exceeded")
 
 
 async def test_read_profile_keeps_the_profile_when_review_sorting_fails(
     fake_browser: BrowserFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A sort menu that cannot be operated leaves Google's order; the reviews are still read."""
     reviews = FakeDocument(_page("place_hollenbeck_reviews.html"), url=PLACE_URL)
     fake = fake_browser([FakeDocument(_page("place_hollenbeck.html"), url=PLACE_URL), reviews])
     fake.page.advancing_clicks = {"Rezensionen"}
@@ -186,7 +172,6 @@ async def test_read_profile_keeps_the_profile_when_review_sorting_fails(
 async def test_read_profile_keeps_the_overview_when_a_tab_fails(
     fake_browser: BrowserFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A tab that cannot be opened leaves its fields unread."""
     fake = fake_browser([FakeDocument(_page("place_hollenbeck.html"), url=PLACE_URL)])
     monkeypatch.setattr(fake.page, "get_by_role", lambda role, name, exact=False: _BrokenControl())
 
@@ -201,11 +186,6 @@ async def test_read_profile_keeps_the_overview_when_a_tab_fails(
 async def test_read_profile_reads_photo_dates_from_the_owner_tab(
     fake_browser: BrowserFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The viewer opens, switches to "Vom Inhaber" and steps on until no next control is left.
-
-    The fixtures are built from the labels of a real Maps viewer; the live Google page itself is
-    not part of the test.
-    """
     monkeypatch.setattr(maps, "REVIEW_TABS", ())
     monkeypatch.setattr(maps, "ABOUT_TABS", ())
     fake = fake_browser(
@@ -231,7 +211,6 @@ async def test_read_profile_reads_photo_dates_from_the_owner_tab(
         "Nächstes Foto",
         "Nächstes Foto",
     ]
-    # Okt. 2025 is a Street View image, Apr. 2022 the "Alle" tab before switching.
     assert place.photo_newest_date == date(2025, 8, 31)
     assert place.photo_dated_count == 2
     assert place.route_of("photo_newest_date") == "browser"
@@ -263,7 +242,6 @@ async def test_read_profile_reads_all_photos_without_owner_photos(
 async def test_read_profile_leaves_photos_unread_without_a_viewer(
     fake_browser: BrowserFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A photo control that opens nothing, or a viewer that fails, leaves the dates unread."""
     monkeypatch.setattr(maps, "REVIEW_TABS", ())
     monkeypatch.setattr(maps, "ABOUT_TABS", ())
     fake = fake_browser([FakeDocument(_page("photos_overview.html"), url=PLACE_URL)])
@@ -319,6 +297,5 @@ async def test_read_profile_steps_through_at_most_the_photo_limit(
     async with fake.service as service:
         place = await maps.read_profile(service, target)
 
-    # Three photos need two steps; Okt. 2025 among them is Street View.
     assert fake.page.clicked.count("Nächstes Foto") == 2
     assert place.photo_dated_count == 2

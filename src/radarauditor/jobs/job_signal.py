@@ -67,6 +67,8 @@ async def open_jobs_subscription(
         auto_reconnect=False,
         max_retries=1,
     )
+    if settings.supabase_role_token is not None:
+        await client.set_auth(settings.supabase_role_token.get_secret_value())
     await client.connect()
     channel = client.channel(CHANNEL_NAME)
     for event in (

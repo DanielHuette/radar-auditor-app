@@ -1,15 +1,3 @@
-"""Read and change a customer's WordPress site through its REST API with an application password.
-
-Context: The customer created an application password for a WordPress user and the operator stored
-URL, user and password in customer_access. The optimisation step reads pages and posts (raw edit
-context) so Claude Code can draft changes against the real text; the apply step writes approved
-changes. Search engine titles and descriptions are written through Rank Math's updateMeta route
-when Rank Math is active, through the Yoast meta keys when Yoast exposes them, otherwise the change
-is reported as manual.
-Input: Site URL, user, application password.
-Output: Page and post snapshots, updated fields, or IntegrationError.
-"""
-
 import logging
 from typing import Any, Literal
 
@@ -41,13 +29,10 @@ ContentType = Literal["page", "post"]
 SeoField = Literal["meta_title", "meta_description"]
 
 
-class TransientWordPressError(IntegrationError):
-    """WordPress answered 429 or 5xx, or could not be reached; the request may be retried."""
+class TransientWordPressError(IntegrationError): ...
 
 
 class WordPressItem(BaseModel):
-    """A page or post as Claude Code sees it: raw title, excerpt and content (truncated)."""
-
     type: ContentType
     id: int
     link: str
@@ -61,15 +46,12 @@ class WordPressItem(BaseModel):
 
 
 class WordPressSnapshot(BaseModel):
-    """Content of wordpress.json in the optimisation folder."""
-
     url: str
     seo_plugin: SeoPlugin | None
     items: list[WordPressItem]
 
 
 def site_root(url: str) -> str:
-    """Site address without trailing slash and with a scheme ("example.de" gets https://)."""
     cleaned = url.strip().rstrip("/")
     return cleaned if "://" in cleaned else f"https://{cleaned}"
 
@@ -85,7 +67,6 @@ def _message(response: httpx.Response) -> str:
 
 
 def _raw(value: object) -> str:
-    """The raw text of a REST field in edit context ({"raw": ..., "rendered": ...})."""
     if isinstance(value, dict):
         raw = value.get("raw", value.get("rendered", ""))
         return raw if isinstance(raw, str) else ""
@@ -93,8 +74,6 @@ def _raw(value: object) -> str:
 
 
 class WordPressClient:
-    """One customer's site; the password is used for Basic authentication only."""
-
     def __init__(
         self,
         url: str,
@@ -102,7 +81,6 @@ class WordPressClient:
         password: SecretStr,
         transport_override: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        """Keep the credentials; transport_override replaces the network in tests."""
         self.url = site_root(url)
         self._auth = httpx.BasicAuth(user, password.get_secret_value().replace(" ", ""))
         self._transport = transport_override
@@ -110,11 +88,6 @@ class WordPressClient:
     async def _request(
         self, method: str, path: str, *, params: dict[str, Any] | None = None, json: Any = None
     ) -> Any:
-        """Send one request with retries on transient failures and return the JSON body.
-
-        Raises:
-            IntegrationError: On a rejected request, a non-JSON answer or after the retries.
-        """
         url = f"{self.url}{API_PREFIX}{path}"
         retrying = AsyncRetrying(
             stop=stop_after_attempt(transport.RETRY_ATTEMPTS),
@@ -161,11 +134,6 @@ class WordPressClient:
             raise IntegrationError(f"WordPress {url} did not answer with JSON") from exc
 
     async def seo_plugin(self) -> SeoPlugin | None:
-        """Which supported search engine plugin is active, from the namespaces of the API root.
-
-        Raises:
-            IntegrationError: If the API root cannot be read.
-        """
         root = await self._request("GET", "/")
         namespaces = root.get("namespaces", []) if isinstance(root, dict) else []
         if RANK_MATH_NAMESPACE in namespaces:
@@ -175,11 +143,6 @@ class WordPressClient:
         return None
 
     async def items(self, content_type: ContentType, limit: int) -> list[WordPressItem]:
-        """Published pages or posts in edit context, newest first, up to limit.
-
-        Raises:
-            IntegrationError: If the list cannot be read (wrong password, no REST API).
-        """
         collected: list[WordPressItem] = []
         for page in range(1, MAX_PAGE_REQUESTS + 1):
             per_page = min(PAGE_SIZE, limit - len(collected))
@@ -199,22 +162,12 @@ class WordPressClient:
         return collected[:limit]
 
     async def snapshot(self) -> WordPressSnapshot:
-        """Plugin, every published page and the newest posts.
-
-        Raises:
-            IntegrationError: If the site cannot be read.
-        """
         plugin = await self.seo_plugin()
         pages = await self.items("page", PAGE_SIZE * MAX_PAGE_REQUESTS)
         posts = await self.items("post", MAX_POSTS)
         return WordPressSnapshot(url=self.url, seo_plugin=plugin, items=[*pages, *posts])
 
     async def update(self, content_type: ContentType, item_id: int, values: dict[str, Any]) -> Any:
-        """Write fields of a page or post and return WordPress's answer.
-
-        Raises:
-            IntegrationError: If WordPress rejects the change.
-        """
         path = f"/wp/v2/{COLLECTIONS[content_type]}/{item_id}"
         return await self._request("POST", path, params={"context": "edit"}, json=values)
 
@@ -226,11 +179,6 @@ class WordPressClient:
         field: SeoField,
         value: str,
     ) -> str | None:
-        """Write a search engine title or description; None when done, else why it is manual.
-
-        Raises:
-            IntegrationError: If WordPress rejects the change.
-        """
         if plugin == "rank_math":
             await self._request(
                 "POST",

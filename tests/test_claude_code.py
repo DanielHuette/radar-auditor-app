@@ -1,5 +1,6 @@
 import contextlib
 import json
+from decimal import Decimal
 from pathlib import Path, PureWindowsPath
 
 import pytest
@@ -213,9 +214,11 @@ def test_login_problems_are_recognised(message: str) -> None:
         "You've hit your limit · resets 3pm (Europe/Berlin)",
         "You've hit your weekly limit · resets Oct 28, 9am",
         "Usage credits are required for this model.",
+        "Credit balance is too low",
+        "API Error: 400 Your credit balance is too low to access the Anthropic API.",
     ],
 )
-def test_usage_limits_of_the_subscription_are_recognised(message: str) -> None:
+def test_an_exhausted_credit_or_limit_is_recognised(message: str) -> None:
     stdout = json.dumps({"subtype": "success", "is_error": True, "result": message})
 
     with pytest.raises(ClaudeCodeError) as caught:
@@ -225,12 +228,15 @@ def test_usage_limits_of_the_subscription_are_recognised(message: str) -> None:
 
 
 def test_failure_reasons_are_german() -> None:
-    assert failure_reason(ClaudeCodeFailure.NOT_LOGGED_IN) == "Claude Code ist nicht angemeldet"
+    assert (
+        failure_reason(ClaudeCodeFailure.NOT_LOGGED_IN)
+        == "Claude Code ist nicht mit dem Server-Schlüssel angemeldet"
+    )
     assert failure_reason(ClaudeCodeFailure.TIMEOUT) == (
         "Claude Code hat nicht rechtzeitig geantwortet"
     )
     assert failure_reason(ClaudeCodeFailure.USAGE_LIMIT) == (
-        "Das Kontingent des Claude-Abos ist aufgebraucht"
+        "Das Console-Guthaben von Anthropic ist aufgebraucht"
     )
 
 
@@ -279,31 +285,34 @@ USAGE_RESULT = json.dumps(
             "cache_read_input_tokens": 3000,
             "output_tokens": 40,
         },
+        "total_cost_usd": 0.0123,
     }
 )
 
 
-def _counted(stdout: str, returncode: int = 0) -> list[tuple[int, int]]:
-    seen: list[tuple[int, int]] = []
-    with counting_usage(lambda tokens_in, tokens_out: seen.append((tokens_in, tokens_out))):
+def _counted(stdout: str, returncode: int = 0) -> list[tuple[int, int, Decimal]]:
+    seen: list[tuple[int, int, Decimal]] = []
+    with counting_usage(
+        lambda tokens_in, tokens_out, cost: seen.append((tokens_in, tokens_out, cost))
+    ):
         with contextlib.suppress(ClaudeCodeError):
             check_result(returncode, stdout, "")
     return seen
 
 
 def test_a_result_reports_its_tokens_with_the_cache_counted_as_input() -> None:
-    assert _counted(USAGE_RESULT) == [(3210, 40)]
+    assert _counted(USAGE_RESULT) == [(3210, 40, Decimal("0.0123"))]
 
 
 def test_a_result_without_usage_reports_no_tokens() -> None:
-    assert _counted(SUCCESS) == [(0, 0)]
+    assert _counted(SUCCESS) == [(0, 0, Decimal(0))]
 
 
 @pytest.mark.parametrize("usage", [None, "many", [1], {"input_tokens": "9", "output_tokens": 2.5}])
 def test_an_unusable_usage_counts_as_no_tokens(usage: object) -> None:
     result = json.dumps({"subtype": "success", "is_error": False, "result": "1", "usage": usage})
 
-    assert _counted(result) == [(0, 0)]
+    assert _counted(result) == [(0, 0, Decimal(0))]
 
 
 def test_a_failed_run_still_reports_the_tokens_it_used() -> None:
@@ -311,7 +320,24 @@ def test_a_failed_run_still_reports_the_tokens_it_used() -> None:
         {"subtype": "error", "is_error": True, "result": "529", "usage": {"output_tokens": 4}}
     )
 
-    assert _counted(failed, returncode=1) == [(0, 4)]
+    assert _counted(failed, returncode=1) == [(0, 4, Decimal(0))]
+
+
+@pytest.mark.parametrize("cost", [None, "0.5", True, [1]])
+def test_an_unusable_cost_counts_as_nothing(cost: object) -> None:
+    result = json.dumps(
+        {"subtype": "success", "is_error": False, "result": "1", "total_cost_usd": cost}
+    )
+
+    assert _counted(result) == [(0, 0, Decimal(0))]
+
+
+def test_a_whole_dollar_cost_is_read() -> None:
+    result = json.dumps(
+        {"subtype": "success", "is_error": False, "result": "1", "total_cost_usd": 2}
+    )
+
+    assert _counted(result) == [(0, 0, Decimal(2))]
 
 
 def test_output_that_is_not_json_reports_nothing() -> None:
@@ -323,8 +349,10 @@ def test_without_a_listener_the_result_is_read_as_before() -> None:
 
 
 def test_the_listener_is_removed_after_the_block() -> None:
-    seen: list[tuple[int, int]] = []
-    with counting_usage(lambda tokens_in, tokens_out: seen.append((tokens_in, tokens_out))):
+    seen: list[tuple[int, int, Decimal]] = []
+    with counting_usage(
+        lambda tokens_in, tokens_out, cost: seen.append((tokens_in, tokens_out, cost))
+    ):
         pass
 
     check_result(0, USAGE_RESULT, "")

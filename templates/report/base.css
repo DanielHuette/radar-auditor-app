@@ -2,7 +2,7 @@
   size: A4;
   margin: 22mm 18mm 24mm 18mm;
   @bottom-left {
-    content: "RepoCity · Daniel Hütte · Münster · repocity.speedofthespirit.dev" "\A" "{{ ai_footer_text }}";
+    content: "RepoCity · Daniel Hütte · Münster · repocity.io" "\A" "{{ ai_footer_text }}";
     white-space: pre;
     font-family: "Archivo", "DejaVu Sans", sans-serif;
     font-size: 7.5pt;
@@ -126,6 +126,10 @@ tr { break-inside: avoid; }
 .level-warn { color: #a9803a; }
 .level-bad, .trend-down { color: #b2433a; }
 .trend-same { color: #6b6a64; }
+
+.speed-figure { font-size: 22pt; font-weight: bold; margin: 2mm 0 3mm 0; }
+.speed-figure span { font-size: 12pt; margin-left: 3mm; }
+.evidence { border-left: 1mm solid #a9803a; padding: 1mm 0 1mm 4mm; font-style: italic; }
 
 .range {
   font-size: 22pt;

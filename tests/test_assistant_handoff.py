@@ -1,9 +1,3 @@
-"""Tests for asking an assistant together with a person.
-
-Context: Unit tests on fake pages and a temporary board file; no Chromium, no network. |
-Input: Fixtures. | Output: Assertions.
-"""
-
 from datetime import datetime
 from pathlib import Path
 
@@ -22,7 +16,6 @@ BOARD = "---\nArt: Leitstand\n---\n\n## Freigabe-Anfragen\n\n\n\n## Eingang\n\n\
 async def test_ask_with_person_types_the_question_and_reads_the_answer_once_sent(
     fake_browser: BrowserFactory,
 ) -> None:
-    """The question is typed in but never sent; the answer is read once it is complete."""
     fake = fake_browser(
         [FakeDocument(CHATGPT_START, later=[CHATGPT_START, CHATGPT_START, CHATGPT_DONE])]
     )
@@ -38,7 +31,6 @@ async def test_ask_with_person_types_the_question_and_reads_the_answer_once_sent
 async def test_ask_with_person_never_takes_the_unsent_start_page_for_an_answer(
     fake_browser: BrowserFactory,
 ) -> None:
-    """A site without a completion mark must leave its start page before text counts."""
     fake = fake_browser([FakeDocument(GOOGLE_HOME, later=[GOOGLE_AI_ANSWER] * 5)])
 
     async with fake.service as service:
@@ -47,7 +39,6 @@ async def test_ask_with_person_never_takes_the_unsent_start_page_for_an_answer(
 
 
 def test_board_card_goes_to_the_top_of_the_lane_eingang(tmp_path: Path) -> None:
-    """The card follows the board's form: checkbox, bold id, sender, message."""
     board = tmp_path / "kanban.md"
     board.write_text(BOARD, encoding="utf-8")
     notify = assistant_handoff.HandoffBoard(board, now=lambda: datetime(2026, 11, 10, 9, 30, 5))
@@ -63,7 +54,6 @@ def test_board_card_goes_to_the_top_of_the_lane_eingang(tmp_path: Path) -> None:
 
 
 def test_one_card_per_audit_is_changed_in_place_and_keeps_its_label(tmp_path: Path) -> None:
-    """A second message of the same audit rewrites its open card and keeps the card id."""
     board = tmp_path / "kanban.md"
     board.write_text(BOARD, encoding="utf-8")
     first = assistant_handoff.HandoffBoard(board, now=lambda: datetime(2026, 11, 10, 9, 30, 5))
@@ -82,7 +72,6 @@ def test_one_card_per_audit_is_changed_in_place_and_keeps_its_label(tmp_path: Pa
 
 
 def test_a_card_ticked_off_by_the_person_is_not_reopened(tmp_path: Path) -> None:
-    """After the tick the next message of the audit is a new card."""
     board = tmp_path / "kanban.md"
     board.write_text(BOARD, encoding="utf-8")
     notify = assistant_handoff.HandoffBoard(board, now=lambda: datetime(2026, 11, 10, 9, 30, 5))
@@ -96,7 +85,6 @@ def test_a_card_ticked_off_by_the_person_is_not_reopened(tmp_path: Path) -> None
 
 
 def test_board_without_lane_eingang_is_an_error(tmp_path: Path) -> None:
-    """A board that lacks the lane is reported instead of silently skipped."""
     board = tmp_path / "kanban.md"
     board.write_text("## Test\n", encoding="utf-8")
 
@@ -105,7 +93,6 @@ def test_board_without_lane_eingang_is_an_error(tmp_path: Path) -> None:
 
 
 def test_board_without_path_only_logs(caplog: pytest.LogCaptureFixture) -> None:
-    """Without HANDOFF_BOARD_PATH the message goes to the log."""
     assistant_handoff.HandoffBoard(None).notify("chatgpt wartet")
 
     assert "chatgpt wartet" in caplog.text

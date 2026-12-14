@@ -1,9 +1,3 @@
--- What one audit cost: calls, euros and Claude tokens per source and service, summed over every request of the audit.
--- Context: the worker adds each paid request through add_audit_cost next to the monthly spend of add_source_cost;
--- the app and the report show the rows. Claude runs on the subscription and has no price, only tokens.
--- Input: migrations 001-019. | Output: table audit_costs, function add_audit_cost (service role only).
--- Every statement is guarded, so running the file twice changes nothing.
-
 create table if not exists public.audit_costs (
   audit_id uuid not null references public.audits(id) on delete cascade,
   source text not null,

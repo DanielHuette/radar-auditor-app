@@ -1,14 +1,3 @@
-"""Ask ChatGPT and the AI mode of the Google search on their websites in the shared browser.
-
-Context: First route of the assistant collector. Every question opens a fresh chat in the shared
-tab, types the question like a person, waits until the site marks the answer complete and reads
-answer text and cited sources from the page. Logins come from the persistent browser profile:
-ChatGPT answers logged out, a logged-in profile is used when present. Web search is the default
-of both sites.
-Input: The shared BrowserService, an AssistantSite and a question.
-Output: PageAnswer, or LoginWallError, SearchBlockedError or TransientCollectionError.
-"""
-
 import logging
 import math
 from dataclasses import dataclass
@@ -44,7 +33,6 @@ CHALLENGE_MARKERS = (
     "<title>Just a moment",
     "<title>Einen Moment",
 )
-# Google sends a browser it takes for a robot to /sorry/ with a captcha.
 SORRY_PATH = "/sorry/"
 FAVICON_PATH = "/s2/favicons"
 SHARED_IGNORED_HOSTS = ("mapbox.com", "openstreetmap.org", "google.com", "gstatic.com")
@@ -52,16 +40,6 @@ SHARED_IGNORED_HOSTS = ("mapbox.com", "openstreetmap.org", "google.com", "gstati
 
 @dataclass(frozen=True)
 class AssistantSite:
-    """How one assistant website is asked and read.
-
-    All selectors are CSS. composer is the question field; answer matches the answer container
-    (the last one is read); done matches anywhere on the page once the answer is complete, None
-    for a site without such a mark, whose answer is complete once it stays the same between two
-    reads; ignored_hosts are the site's own and map hosts, never counted as sources; mode_button
-    is the name of a control that switches the page to its assistant before the question is
-    typed, mode_role its accessible role.
-    """
-
     provider: str
     url: str
     composer: str
@@ -74,16 +52,12 @@ class AssistantSite:
 
 @dataclass(frozen=True)
 class PageAnswer:
-    """Answer text and cited sources of one question."""
-
     text: str
     sources: list[str]
 
 
 @dataclass(frozen=True)
 class AnswerReading:
-    """What the page shows right now: answer so far and whether the site marked it complete."""
-
     text: str
     sources: list[str]
     complete: bool
@@ -97,8 +71,6 @@ CHATGPT = AssistantSite(
     done='[data-message-role="assistant"][data-message-complete]',
     ignored_hosts=("chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com"),
 )
-# The AI mode of the Google search, the Google channel ordinary users see; started from the
-# Google home page with its button, as a person would.
 GOOGLE_AI = AssistantSite(
     provider="google_ai",
     url="https://www.google.de/",
@@ -107,7 +79,6 @@ GOOGLE_AI = AssistantSite(
     done=None,
     ignored_hosts=("google.de", "googleusercontent.com"),
     mode_button="KI\u2011Modus",
-    # Google marks it up as a button with the role of a link.
     mode_role="link",
 )
 SITES: dict[str, AssistantSite] = {site.provider: site for site in (CHATGPT, GOOGLE_AI)}
@@ -116,23 +87,6 @@ SITES: dict[str, AssistantSite] = {site.provider: site for site in (CHATGPT, GOO
 async def ask_on_site(
     browser: BrowserService, site: AssistantSite, question: str, timeout_seconds: int
 ) -> PageAnswer:
-    """Open a fresh chat on the site, ask one question and wait for the complete answer.
-
-    Args:
-        browser: Shared browser of the job; the tab is held for this one question only.
-        site: The assistant website.
-        question: Question in German.
-        timeout_seconds: Longest wait for the complete answer.
-
-    Returns:
-        Answer text and cited sources.
-
-    Raises:
-        LoginWallError: If the site shows a login page or answers only with a login request.
-        SearchBlockedError: On a bot check such as a Cloudflare challenge or a captcha.
-        TransientCollectionError: If no input field appears or the answer stays incomplete.
-        playwright.async_api.Error: On a navigation or browser failure.
-    """
     async with browser.page() as page:
         await browser.open(page, site.url)
         html = await settle(browser, page)
@@ -147,7 +101,6 @@ async def ask_on_site(
 
 
 async def switch_mode(browser: BrowserService, page: Page, site: AssistantSite) -> None:
-    """Click the site's mode button, if it has one, and give the page a moment to switch."""
     if site.mode_button is None:
         return
     await page.get_by_role(site.mode_role, name=site.mode_button).first.click()
@@ -155,11 +108,6 @@ async def switch_mode(browser: BrowserService, page: Page, site: AssistantSite) 
 
 
 async def settle(browser: BrowserService, page: Page) -> str:
-    """Give the site a moment for dialogs it lays over the page after loading.
-
-    A site may show its cookie dialog only after the page loaded, over the question field; it is
-    answered with the most data-saving choice, as a person would.
-    """
     await browser.pacing.sleep(POLL_SECONDS)
     html = await page.content()
     if await browser.answer_consent(page, html):
@@ -200,23 +148,12 @@ async def _wait_for_answer(
 
 
 def is_finished(reading: AnswerReading, site: AssistantSite, previous: str) -> bool:
-    """True once the answer is complete.
-
-    Complete means marked so by the site, or unchanged since the last read on a site without a
-    completion mark.
-    """
     if not reading.text:
         return False
     return reading.complete or (site.done is None and reading.text == previous)
 
 
 def ensure_answerable(url: str, html: str) -> None:
-    """Raise when the page is a login page or a bot check instead of the assistant.
-
-    Raises:
-        LoginWallError: If the address is a sign-in page.
-        SearchBlockedError: If the page is a Cloudflare challenge.
-    """
     host = _host(url)
     if host in LOGIN_HOSTS:
         raise LoginWallError(f"redirected to the sign-in page {host}")
@@ -225,24 +162,11 @@ def ensure_answerable(url: str, html: str) -> None:
 
 
 def is_login_request(text: str) -> bool:
-    """True for a short answer that only asks to sign in, as a site gives logged out."""
     folded = text.casefold()
     return len(folded) <= LOGIN_WALL_MAX_CHARS and any(phrase in folded for phrase in LOGIN_PHRASES)
 
 
 def read_answer(html: str, site: AssistantSite) -> AnswerReading:
-    """Read the last answer on an assistant page.
-
-    Sources are, in page order: links in the answer and the domains of favicon images (ChatGPT
-    shows citations as favicon pills).
-
-    Args:
-        html: Page source.
-        site: The assistant website.
-
-    Returns:
-        Answer text with collapsed whitespace, sources, and whether the site marked it complete.
-    """
     soup = BeautifulSoup(html, "lxml")
     answers = soup.select(site.answer)
     if not answers:

@@ -1,0 +1,12 @@
+services:
+  worker:
+    networks: [supabase]
+    environment:
+      - REPORT_DIR=/data/work/berichte
+  login:
+    networks: [supabase]
+
+networks:
+  supabase:
+    name: supabase_default
+    external: true

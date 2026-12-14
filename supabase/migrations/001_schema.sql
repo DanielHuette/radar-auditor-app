@@ -1,6 +1,3 @@
--- RadarAuditor schema. Context: all tables used by app, worker and hand-off.
--- Input: none. Output: tables, enums, storage buckets.
-
 create type customer_stage as enum ('prospect','offered','customer','paused','ended');
 create type audit_kind as enum ('remote','with_access');
 create type audit_status as enum ('requested','collecting','collected','scored','awaiting_analysis','analysed','reported','failed');

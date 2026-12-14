@@ -1,11 +1,3 @@
-"""Migration 015 (link CRM leads) against a real PostgreSQL.
-
-Context: A business that wrote through the web form, mailed or called reaches the CRM before the
-field audit, without a city; the field audit must link it instead of creating a second CRM customer.
-Skipped when no PostgreSQL binaries are found (set RADAR_PG_BIN to their directory). | Input:
-supabase/migrations 001-015. | Output: Assertions.
-"""
-
 from collections.abc import Iterator
 from uuid import uuid4
 
@@ -43,7 +35,6 @@ def template(cluster: PostgresCluster) -> str:
 
 @pytest.fixture
 def database(cluster: PostgresCluster, template: str) -> Iterator[Database]:
-    """A fresh copy of the project after 015."""
     database = cluster.create_database(f"test_{uuid4().hex}", template=template)
     try:
         yield database

@@ -1,9 +1,3 @@
-"""Tests for turning app document requests into issued documents.
-
-Context: Real templates and WeasyPrint; Supabase replaced by a mock. | Input: Fixtures. |
-Output: Assertions.
-"""
-
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -48,7 +42,6 @@ CONTRACT_FORM: dict[str, object] = {
 
 
 def request_row(kind: DocumentKind, data: dict[str, object]) -> Document:
-    """A documents row as the app inserts it."""
     return Document(
         id=uuid4(),
         customer_id=CUSTOMER_ID,
@@ -65,26 +58,22 @@ def request_row(kind: DocumentKind, data: dict[str, object]) -> Document:
 
 @pytest.fixture
 def packages() -> PackageCatalogue:
-    """The real package catalogue."""
     return load_packages(PACKAGES_PATH)
 
 
 @pytest.fixture
 def supplier(report_supplier: dict[str, object]) -> Supplier:
-    """Supplier settings as a model."""
     return Supplier.model_validate(report_supplier)
 
 
 @pytest.fixture
 def request_repositories(report_document_repositories: MagicMock) -> MagicMock:
-    """Repositories double that completes requested rows by echoing them."""
     report_document_repositories.complete_document.side_effect = lambda document: document
     return report_document_repositories
 
 
 @pytest.fixture
 def captured_html(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Every HTML text the builder renders, in order."""
     pages: list[str] = []
 
     def capture(directory: Path, template_name: str, context: Any) -> str:
@@ -138,7 +127,7 @@ def test_parse_service_period_rejects_unreadable_text(text: str, problem: str) -
 
 def test_load_packages_reads_both_packages(packages: PackageCatalogue) -> None:
     assert packages.package("once").name == "Erstoptimierung"
-    assert packages.package("monthly").name == "Laufende Betreuung"
+    assert packages.package("monthly").name == "SEO-Betreuung für Ihre bestehende Webseite"
     assert all(package.items for package in packages.packages)
 
 
@@ -197,7 +186,9 @@ def test_translate_quote_prices_each_package_from_the_form(
             "unit_net": "490",
         },
         {
-            "description": "Laufende Betreuung „Sichtbarkeit Lokal“, monatlich",
+            "description": (
+                "SEO-Betreuung für Ihre bestehende Webseite „Sichtbarkeit Lokal“, monatlich"
+            ),
             "quantity": "1",
             "unit_net": "149",
         },
@@ -244,7 +235,7 @@ def test_translate_contract_skips_free_setup_and_keeps_terms(
     contract_packages = data["packages"]
     assert isinstance(contract_packages, list)
     assert [package["name"] for package in contract_packages] == [
-        "Laufende Betreuung „Sichtbarkeit Lokal“"
+        "SEO-Betreuung für Ihre bestehende Webseite „Sichtbarkeit Lokal“"
     ]
 
 

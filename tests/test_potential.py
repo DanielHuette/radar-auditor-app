@@ -1,9 +1,3 @@
-"""Tests for potential points and uplift per check.
-
-Context: Pure calculations on a small hand-built catalogue and the real one. | Input: Fixtures. |
-Output: Assertions.
-"""
-
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -43,7 +37,6 @@ def _area(area_id: str, weight: int, check_ids: list[str]) -> AreaDefinition:
 
 @pytest.fixture
 def small_catalogue() -> Catalogue:
-    """Area a weighs 60, b 40, m 0 (scored but not counted)."""
     return Catalogue(
         areas=[
             _area("a", 60, ["a1", "a2", "a3"]),
@@ -67,7 +60,6 @@ def _result(check_id: str, outcome: CheckOutcome) -> CheckResult:
 
 @pytest.fixture
 def mixed_results() -> list[CheckResult]:
-    """a1 failed, a2 passed, a3 not measurable, b1 partial, m1 failed; total score 50."""
     return [
         _result("a1", CheckOutcome.FAILED),
         _result("a2", CheckOutcome.PASSED),
@@ -80,7 +72,6 @@ def mixed_results() -> list[CheckResult]:
 def test_potential_is_the_total_score_gain(
     small_catalogue: Catalogue, mixed_results: list[CheckResult]
 ) -> None:
-    """a1 lifts area a from 50 to 100 (+30 total), b1 lifts b from 50 to 100 (+20 total)."""
     potentials = potential_points(mixed_results, small_catalogue)
 
     assert potentials == {
@@ -95,7 +86,6 @@ def test_potential_is_the_total_score_gain(
 def test_potential_matches_the_rescored_total(
     small_catalogue: Catalogue, mixed_results: list[CheckResult]
 ) -> None:
-    """Passing a1 raises total_score by exactly its potential."""
     passed = [
         result.model_copy(update={"outcome": CheckOutcome.PASSED})
         if result.check_id == "a1"
@@ -109,21 +99,18 @@ def test_potential_matches_the_rescored_total(
 
 
 def test_skipped_checks_have_no_potential(small_catalogue: Catalogue) -> None:
-    """Skipped checks count neither in the score nor in the potential."""
     results = [_result("a1", CheckOutcome.SKIPPED), _result("b1", CheckOutcome.FAILED)]
 
     assert potential_points(results, small_catalogue) == {"a1": Decimal(0), "b1": Decimal(100)}
 
 
 def test_no_weighted_measurable_area_means_no_potential(small_catalogue: Catalogue) -> None:
-    """Without any scored weighted area there is nothing to gain."""
     results = [_result("a1", CheckOutcome.NOT_MEASURABLE), _result("m1", CheckOutcome.FAILED)]
 
     assert potential_points(results, small_catalogue) == {"a1": Decimal(0), "m1": Decimal(0)}
 
 
 def test_uplift_is_spread_by_potential() -> None:
-    """Shares follow the potential and add up to the gain."""
     uplift = distribute_uplift(
         {"a1": Decimal(30), "b1": Decimal(20), "a2": Decimal(0)}, (5.0, 10.0)
     )
@@ -136,13 +123,11 @@ def test_uplift_is_spread_by_potential() -> None:
 
 
 def test_uplift_without_potential_is_zero() -> None:
-    """No potential anywhere leaves every uplift at zero."""
     assert distribute_uplift({"a1": Decimal(0)}, (3.0, 6.0)) == {"a1": (Decimal(0), Decimal(0))}
 
 
 @pytest.mark.parametrize("gain", [(-1.0, 2.0), (3.0, 2.0)])
 def test_uplift_rejects_unordered_gain(gain: tuple[float, float]) -> None:
-    """The gain must be a non-negative ordered range."""
     with pytest.raises(ValueError, match="ordered non-negative"):
         distribute_uplift({"a1": Decimal(1)}, gain)
 
@@ -150,7 +135,6 @@ def test_uplift_rejects_unordered_gain(gain: tuple[float, float]) -> None:
 def test_with_potential_fills_every_result(
     small_catalogue: Catalogue, mixed_results: list[CheckResult]
 ) -> None:
-    """Every result gets potential and uplift; closed checks stay at zero."""
     enriched = with_potential(mixed_results, small_catalogue, (5.0, 10.0))
 
     by_id = {result.check_id: result for result in enriched}
@@ -164,7 +148,6 @@ def test_with_potential_fills_every_result(
 def test_real_catalogue_uplift_adds_up_to_the_gain(
     report_check_results: list[CheckResult], catalogue: Catalogue
 ) -> None:
-    """Over the real catalogue the shares sum to the forecast gain within rounding."""
     enriched = with_potential(report_check_results, catalogue, (4.2, 11.7))
 
     open_count = sum(1 for result in enriched if result.potential_points)

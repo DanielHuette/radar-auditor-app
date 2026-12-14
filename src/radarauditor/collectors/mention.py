@@ -21,6 +21,23 @@ def name_forms(name: str) -> list[str]:
     return forms
 
 
+def first_mention(text: str, name: str) -> int | None:
+    spoken = f" {' '.join(_words(text))} "
+    found = [spoken.find(f" {form} ") for form in name_forms(name)]
+    hits = [index for index in found if index >= 0]
+    return min(hits) if hits else None
+
+
+def mention_position(text: str, name: str, others: list[str]) -> int | None:
+    own = first_mention(text, name)
+    if own is None:
+        return None
+    earlier = {
+        other for other in others if (spot := first_mention(text, other)) is not None and spot < own
+    }
+    return 1 + len(earlier)
+
+
 def mentions_business(
     text: str, citations: list[str], name: str, domain: str | None = None
 ) -> bool:

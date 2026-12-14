@@ -9,10 +9,11 @@ from pydantic import SecretStr
 from test_openai_price import PRICE_LINE, routes_with
 
 from radarauditor.collectors import (
-    chatgpt_scraper,
+    bing_copilot,
     dataforseo_maps,
     estimate,
     google_ai_mode,
+    llm_scraper,
     openai_price,
     paid_data,
     paid_rankings,
@@ -22,7 +23,7 @@ from radarauditor.config import Settings
 from radarauditor.db.app_settings import Source, SourcesSettings
 from radarauditor.db.models import AuditEstimate
 
-TOTAL_DATAFORSEO = Decimal("1.000824")
+TOTAL_DATAFORSEO = Decimal("1.216824")
 CATALOGUE_PATH = Path(__file__).resolve().parents[1] / "config" / "pruefkatalog.yaml"
 
 PLAN = estimate.Plan(
@@ -37,7 +38,7 @@ def _settings(**update: object) -> Settings:
         catalogue_path=CATALOGUE_PATH,
         questions_path=CATALOGUE_PATH.with_name("fragen.yaml"),
         industries_path=CATALOGUE_PATH.with_name("branchen.yaml"),
-        supabase_url="https://example.supabase.co",
+        supabase_url="https://supabase.example.org",
         supabase_service_key=SecretStr("key"),
         google_api_key=SecretStr("google-key"),
         dataforseo_login=None,
@@ -76,6 +77,7 @@ def test_estimate_prices_every_dataforseo_call_from_the_quantities() -> None:
 
     assert lines[google_ai_mode.POST_PATH].calls == 60
     assert lines[google_ai_mode.POST_PATH].cost == Decimal("0.072")
+    assert lines[bing_copilot.POST_PATH].cost == Decimal("0.072")
     assert lines[paid_rankings.VOLUME_PATH].cost == Decimal("0.09")
     assert lines[paid_data.SUMMARY_PATH].calls == 4
     assert lines[paid_data.INTERSECTION_PATH].calls == 3
@@ -93,7 +95,7 @@ def test_estimate_prices_the_priority_queue_routes() -> None:
     assert lines[estimate.task_post(dataforseo_maps.INFO_TASKS)].cost == Decimal("0.012")
     assert lines[estimate.task_post(dataforseo_maps.REVIEWS_TASKS)].cost == Decimal("0.0120")
     assert lines[estimate.task_post(dataforseo_maps.QUESTIONS_TASKS)].cost == Decimal("0.0060")
-    chatgpt = lines[estimate.task_post(chatgpt_scraper.SCRAPER_TASKS)]
+    chatgpt = lines[estimate.task_post(llm_scraper.CHATGPT_TASKS)]
     assert (chatgpt.calls, chatgpt.cost) == (60, Decimal("0.1440"))
 
 
@@ -257,7 +259,7 @@ def test_judge_refuses_when_the_dataforseo_credit_is_too_small() -> None:
     verdict = estimate.judge(lines, _balances("0.5", "6"), _settings(), _gate())
 
     assert verdict.status == estimate.INSUFFICIENT
-    assert verdict.note.startswith("dataforseo: Voranschlag 1,00 EUR, Guthaben 0,50 EUR")
+    assert verdict.note.startswith("dataforseo: Voranschlag 1,22 EUR, Guthaben 0,50 EUR")
 
 
 def test_judge_accepts_a_credit_equal_to_the_estimate_and_refuses_one_cent_less() -> None:

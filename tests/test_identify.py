@@ -1,9 +1,3 @@
-"""Tests for the identify step of an audit started with only the website address.
-
-Context: Saved legal notice pages, a faked legal notice reader, Places Text Search replaced by a
-fake and fake repositories. | Input: Fixtures. | Output: Assertions.
-"""
-
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -41,8 +35,6 @@ def _facts(name: str) -> BusinessFacts:
 
 
 class FakeNotice:
-    """Stands in for legal_notice.read_site: gives the prepared facts or raises the error."""
-
     def __init__(self, facts: BusinessFacts | None = None, error: CollectionError | None = None):
         self.facts = facts or BusinessFacts()
         self.error = error
@@ -132,28 +124,22 @@ def _candidate(**values: object) -> BusinessCandidate:
 
 
 class FakeSearch:
-    """Stands in for places.search_businesses and records the queries."""
-
     def __init__(self, *answers: list[BusinessCandidate]) -> None:
-        """Answer the queries in order; without answers every search finds nothing."""
         self.answers = list(answers)
         self.queries: list[str] = []
 
     async def __call__(self, query: str, api_key: SecretStr) -> list[BusinessCandidate]:
-        """Record the query and return the next answer."""
         self.queries.append(query)
         return self.answers.pop(0) if self.answers else []
 
 
 @pytest.fixture
 def industries() -> IndustryCatalogue:
-    """The real industry groups."""
     return load_industries(INDUSTRIES)
 
 
 @pytest.fixture
 def repositories(fake_repositories: MagicMock) -> MagicMock:
-    """Repositories that store rows and give back what they were handed."""
     fake_repositories.create_location.side_effect = lambda location: location
     fake_repositories.link_crm_customer.return_value = uuid4()
 
@@ -216,7 +202,6 @@ def _sources(result: identify.Identification) -> dict[str, tuple[str, str]]:
 
 
 def test_legal_notice_with_company_street_and_postal_line_on_own_lines() -> None:
-    """The company stands above the street, the street above the postal code and city."""
     facts = _facts("impressum_lines.html")
 
     assert facts.name == "Dachdeckerei Hollenbeck GmbH"
@@ -229,7 +214,6 @@ def test_legal_notice_with_company_street_and_postal_line_on_own_lines() -> None
 
 
 def test_legal_notice_with_labelled_company_and_address_on_one_line() -> None:
-    """A labelled company and "Weseler Str. 7, D-48151 Münster" on one line are understood."""
     facts = _facts("impressum_one_line.html")
 
     assert facts.name == "Malerbetrieb Kortmann e.K."
@@ -238,7 +222,6 @@ def test_legal_notice_with_labelled_company_and_address_on_one_line() -> None:
 
 
 def test_legal_notice_takes_no_label_as_company() -> None:
-    """A label such as "Anschrift:" above the street is no company name."""
     facts = _facts("impressum_label_above.html")
 
     assert facts.name is None
@@ -246,7 +229,6 @@ def test_legal_notice_takes_no_label_as_company() -> None:
 
 
 def test_legal_notice_without_postal_address_says_nothing() -> None:
-    """A post office box gives postal code and city of the business, but no street."""
     facts = _facts("impressum_without_address.html")
 
     assert facts.street is None
@@ -259,7 +241,6 @@ async def test_identifies_from_the_legal_notice_and_confirms_on_google(
     open_gate: SourceGate,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Name and address from the legal notice; Google adds place, categories and coordinates."""
     _notice(monkeypatch, FakeNotice(_facts("impressum_lines.html")))
     search = FakeSearch([_candidate()])
     monkeypatch.setattr(places, "search_businesses", search)
@@ -315,10 +296,6 @@ async def test_a_recorded_customer_without_street_gets_it_from_the_legal_notice(
     open_gate: SourceGate,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A recorded customer without street gets street, postal code and phone from the notice.
-
-    Name, city, industry and keywords are recorded, so Google is not asked.
-    """
     _notice(monkeypatch, FakeNotice(_facts("impressum_lines.html")))
     search = FakeSearch()
     monkeypatch.setattr(places, "search_businesses", search)
@@ -359,7 +336,6 @@ async def test_the_website_host_is_searched_when_the_notice_names_only_the_city(
     open_gate: SourceGate,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Without a name in the notice the host is searched; a profile linking it is the customer."""
     _notice(monkeypatch, FakeNotice(BusinessFacts(city="Münster")))
     search = FakeSearch([_candidate(website="http://dachdecker-hollenbeck.de")])
     monkeypatch.setattr(places, "search_businesses", search)
@@ -382,7 +358,6 @@ async def test_a_google_profile_of_another_business_is_not_taken(
     open_gate: SourceGate,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A profile with another website and another name is not taken, and the audit goes on."""
     _notice(monkeypatch, FakeNotice(BusinessFacts(city="Münster")))
     other = _candidate(name="Bedachungen Overmann", website="https://overmann.de/")
     monkeypatch.setattr(places, "search_businesses", FakeSearch([other]))
@@ -401,7 +376,6 @@ async def test_a_failed_google_search_is_noted_and_the_notice_decides(
     open_gate: SourceGate,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A Places error (e.g. the daily cap) leaves a note; the city of the notice stays."""
     _notice(monkeypatch, FakeNotice(BusinessFacts(city="Münster")))
 
     async def failing_search(query: str, api_key: SecretStr) -> list[BusinessCandidate]:
@@ -417,7 +391,6 @@ async def test_a_failed_google_search_is_noted_and_the_notice_decides(
 
 
 def test_a_shared_platform_host_alone_does_not_confirm_a_profile() -> None:
-    """A website on facebook.com confirms no Google profile that also links facebook.com."""
     foreign = _candidate(name="Bedachungen Overmann", website="https://www.facebook.com/overmann")
 
     assert (
@@ -435,7 +408,6 @@ async def test_missing_city_fails_with_the_german_message(
     open_gate: SourceGate,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A notice without a city and no city from the start leave the city unknown."""
     _notice(monkeypatch, FakeNotice(BusinessFacts(name="Studio Lichtblick")))
     search = FakeSearch([_candidate()])
     monkeypatch.setattr(places, "search_businesses", search)
@@ -453,7 +425,6 @@ async def test_a_missing_legal_notice_is_noted_and_fails_without_a_city(
     open_gate: SourceGate,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Without a legal notice nothing is read from the website; the start city is needed."""
     monkeypatch.setattr(places, "search_businesses", FakeSearch([_candidate()]))
     notes: list[str] = []
 
@@ -470,7 +441,6 @@ async def test_given_values_stay_and_only_keywords_are_added(
     open_gate: SourceGate,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Name, city and industry entered in the app are kept; Google is asked for coordinates only."""
     search = FakeSearch([_candidate()])
     monkeypatch.setattr(places, "search_businesses", search)
     customer = _customer(name="Dachdeckerei Hollenbeck GmbH", city="Münster", industry="kfz")
@@ -494,7 +464,6 @@ async def test_nothing_missing_changes_nothing(
     open_gate: SourceGate,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A fully recorded customer is neither searched nor written."""
     search = FakeSearch([_candidate()])
     monkeypatch.setattr(places, "search_businesses", search)
     customer = _customer(name="Dachdeckerei Hollenbeck", city="Münster", industry="bauhandwerk")
@@ -527,7 +496,6 @@ async def test_unknown_industry_leaves_it_empty_and_creates_no_keywords(
     open_gate: SourceGate,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A profile category outside every group and a neutral name give no industry; it goes on."""
     _notice(monkeypatch, FakeNotice(BusinessFacts(city="Münster")))
     neutral = _candidate(
         name="Lichtblick Fotografie",
@@ -563,7 +531,6 @@ async def test_keywords_stored_without_city_get_the_identified_city(
     open_gate: SourceGate,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Keywords given at the start without a city receive it; no service keywords are added."""
     _notice(monkeypatch, FakeNotice(_facts("impressum_lines.html")))
     monkeypatch.setattr(places, "search_businesses", FakeSearch([_candidate()]))
     flat, gutter = _keyword("Flachdach", ""), _keyword("Dachrinne", "")
@@ -586,7 +553,6 @@ async def test_a_keyword_already_tracked_in_the_city_keeps_no_city(
     open_gate: SourceGate,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The same phrase cannot be tracked twice in one city, so the copy without city is left."""
     monkeypatch.setattr(places, "search_businesses", FakeSearch())
     customer = _customer(name="Dachdeckerei Hollenbeck", city="Münster", industry="bauhandwerk")
     without_city, tracked = _keyword("Flachdach", ""), _keyword("Flachdach", "Münster")
@@ -616,7 +582,6 @@ async def test_keyword_cities_that_cannot_be_stored_are_noted(
     open_gate: SourceGate,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A failed write leaves the keywords without city out of the audit and says why."""
     _notice(monkeypatch, FakeNotice(_facts("impressum_lines.html")))
     monkeypatch.setattr(places, "search_businesses", FakeSearch([_candidate()]))
     repositories.update_keywords_city.side_effect = StorageError("update rejected")
@@ -642,7 +607,6 @@ async def test_an_unreadable_legal_notice_is_noted_and_the_start_city_is_used(
     open_gate: SourceGate,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A legal notice that cannot be read adds a note; a city given at the start still counts."""
     _notice(monkeypatch, FakeNotice(error=CollectionError("legal notice answered HTTP 404")))
     monkeypatch.setattr(places, "search_businesses", FakeSearch())
     notes: list[str] = []
@@ -662,7 +626,6 @@ async def test_a_failed_crm_link_is_noted_and_the_audit_goes_on(
     open_gate: SourceGate,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The identified values stay stored when the CRM cannot be linked."""
     _notice(monkeypatch, FakeNotice(_facts("impressum_lines.html")))
     monkeypatch.setattr(places, "search_businesses", FakeSearch([_candidate()]))
     repositories.link_crm_customer.side_effect = StorageError("crm unreachable")
@@ -681,7 +644,6 @@ async def test_a_customer_without_location_gets_one(
     open_gate: SourceGate,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The name and address of the legal notice become the first location."""
     _notice(monkeypatch, FakeNotice(_facts("impressum_lines.html")))
     monkeypatch.setattr(places, "search_businesses", FakeSearch([_candidate()]))
 
@@ -708,7 +670,6 @@ async def test_a_customer_without_location_gets_one(
 
 
 def test_keyword_suggestions_follow_the_app() -> None:
-    """Same rule as keywordSuggestions in app/src/lib/fieldAudit.ts."""
     groups = load_industries(INDUSTRIES)
     group = groups.resolve("haustechnik")
 
@@ -722,7 +683,6 @@ def test_keyword_suggestions_follow_the_app() -> None:
 
 
 def test_keyword_suggestions_name_each_stored_service_once() -> None:
-    """The noted suggestions are the stored phrases plus the city, trimmed and without repeats."""
     group = IndustryGroup(
         id="bauhandwerk",
         label="Bauhandwerk",
@@ -735,7 +695,6 @@ def test_keyword_suggestions_name_each_stored_service_once() -> None:
 
 
 def test_identified_values_round_trip_in_the_raw_audit() -> None:
-    """The app reads field, value and source from the stored raw data."""
     value = IdentifiedValue(field="city", value="Münster", source="impressum")
 
     assert IdentifiedValue.model_validate_json(value.model_dump_json()) == value
@@ -746,7 +705,6 @@ async def test_the_google_search_books_its_price(
     industries: IndustryCatalogue,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The identify search asks for phone and website, so it costs a Text Search Enterprise."""
     _notice(monkeypatch, FakeNotice(BusinessFacts(city="Münster")))
     monkeypatch.setattr(
         places,

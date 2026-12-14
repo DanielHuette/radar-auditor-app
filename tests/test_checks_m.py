@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 import pytest
 
-from radarauditor.collectors.snapshot import RawAudit, SearchQuery
+from radarauditor.collectors.snapshot import BusinessHubStatus, RawAudit, SearchQuery
 from radarauditor.db.models import CheckOutcome
 from radarauditor.errors import ScoringError
 from radarauditor.scoring.checks.m_wirkung import change_percent, run
@@ -10,6 +10,7 @@ from radarauditor.scoring.checks.m_wirkung import change_percent, run
 CHECKS = [
     "m1",
     "m2",
+    "m3",
 ]
 ReviewFactory = Callable[[str, int, str | None], dict[str, object]]
 
@@ -98,3 +99,25 @@ def test_m2_needs_search_console_and_phrases(raw_audit_full: RawAudit) -> None:
 def test_unknown_check_raises(raw_audit_full: RawAudit) -> None:
     with pytest.raises(ScoringError):
         run("m9", raw_audit_full, {})
+
+
+def test_m3_reports_the_business_hub_figures(raw_audit_full: RawAudit) -> None:
+    outcome, measured = run("m3", raw_audit_full, {})
+    assert outcome is CheckOutcome.PASSED
+    assert measured == {"claimed": True, "verified": True, "mentions": 14, "website_clicks": 3}
+
+
+@pytest.mark.parametrize(
+    ("claimed", "expected"),
+    [(True, CheckOutcome.PARTIAL), (False, CheckOutcome.FAILED)],
+)
+def test_m3_claimed_without_verification_is_partial(
+    raw_audit_full: RawAudit, claimed: bool, expected: CheckOutcome
+) -> None:
+    raw = _with_access(raw_audit_full, business_hub=BusinessHubStatus(claimed=claimed))
+    assert run("m3", raw, {})[0] is expected
+
+
+def test_m3_without_business_hub_data(raw_audit_full: RawAudit) -> None:
+    raw = _with_access(raw_audit_full, business_hub=None)
+    assert run("m3", raw, {})[1] == {"reason": "no_business_hub"}

@@ -1,13 +1,3 @@
--- Feedback after every measurement (A4): one row per event of a measuring route or of a check.
--- Context: every measuring route (website, PageSpeed, Google Maps, Google search, Bing, Google Images,
--- directories, every AI assistant, DataForSEO, customer access) reports an event when it ends, and after
--- scoring every check does. The worker writes them with the service key; the app reads them. An audit
--- whose measuring route of a critical stage failed without a fallback stops with the new status halted
--- and waits for Daniel. | Input: migrations 001-016. | Output: audit status halted, table audit_events
--- with realtime.
--- Every statement is guarded, so running the file twice changes nothing. The new enum value cannot be
--- used in the transaction that adds it; no statement here uses it.
-
 alter type public.audit_status add value if not exists 'halted';
 
 create table if not exists public.audit_events (

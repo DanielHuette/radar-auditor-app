@@ -1,16 +1,3 @@
-"""Turn document requests from the app into issued documents.
-
-Context: The app inserts a documents row with file_path null and the form values in data (keys in
-app/src/lib/documents.ts, DOCUMENT_FIELDS); the worker picks the rows up while idle, translates
-the form values into the builder's fields and completes the same row. A request that fails gets
-its error in data["error"] and is skipped until the error is removed. Package names and included
-services come from config/pakete.yaml, prices from the form. An audit_quote request (sales report
-plus CRM quote) goes to documents/audit_quote.py and a review_replies request (reply drafts to
-unanswered reviews) to documents/review_replies.py instead of the form translation.
-Input: Requested Document rows, customer, first location, supplier settings, package catalogue.
-Output: Builder data and completed Document rows.
-"""
-
 import calendar
 import logging
 import re
@@ -27,6 +14,8 @@ from radarauditor.db.models import Customer, Document, DocumentKind, Location
 from radarauditor.db.repositories import Repositories
 from radarauditor.documents.audit_quote import build_audit_quote
 from radarauditor.documents.builder import Supplier, build_document, load_supplier
+from radarauditor.documents.directory_entries import build_directory_entries
+from radarauditor.documents.review_card import build_review_card
 from radarauditor.documents.review_replies import build_review_replies
 from radarauditor.errors import ConfigurationError, RadarError, RenderError
 
@@ -81,16 +70,12 @@ Recurrence = Literal["once", "monthly"]
 
 
 class PackageDefinition(BaseModel):
-    """One package of config/pakete.yaml."""
-
     name: str = Field(min_length=1)
     recurrence: Recurrence
     items: list[str] = Field(min_length=1)
 
 
 class PackageCatalogue(BaseModel):
-    """Content of config/pakete.yaml: name formats and exactly one package per recurrence."""
-
     name_format: str = Field(min_length=1)
     position_format: dict[Recurrence, str]
     packages: list[PackageDefinition]
@@ -105,7 +90,6 @@ class PackageCatalogue(BaseModel):
         return self
 
     def package(self, recurrence: Recurrence) -> PackageDefinition:
-        """The package billed with the given recurrence."""
         return next(package for package in self.packages if package.recurrence == recurrence)
 
 
@@ -119,46 +103,27 @@ class _PricedRequest(_OfferRequest):
 
 
 class QuoteRequest(_PricedRequest):
-    """Form values of a quote."""
-
     valid_until: date
     notes: list[str] = Field(default_factory=list)
 
 
 class ServiceDescriptionRequest(_OfferRequest):
-    """Form values of a service description."""
-
     services: list[str] = Field(min_length=1)
     start_on: date
 
 
 class ContractRequest(_PricedRequest):
-    """Form values of a contract."""
-
     start_on: date
     minimum_term_months: int = Field(ge=0)
     notice_period_months: int = Field(ge=1)
 
 
 class ProofOfServiceRequest(BaseModel):
-    """Form values of a proof of service."""
-
     service_period: str = Field(min_length=1)
     services: list[str] = Field(min_length=1)
 
 
 def load_packages(path: Path = DEFAULT_PACKAGES_PATH) -> PackageCatalogue:
-    """Read the package catalogue.
-
-    Args:
-        path: Location of pakete.yaml.
-
-    Returns:
-        The validated catalogue.
-
-    Raises:
-        ConfigurationError: If the file is missing or malformed.
-    """
     try:
         return PackageCatalogue.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
     except (OSError, yaml.YAMLError, ValidationError) as exc:
@@ -166,17 +131,6 @@ def load_packages(path: Path = DEFAULT_PACKAGES_PATH) -> PackageCatalogue:
 
 
 def pending_requests(repositories: Repositories) -> list[Document]:
-    """Document rows the app requested and the worker has not yet issued or rejected.
-
-    Args:
-        repositories: Data access.
-
-    Returns:
-        Rows with file_path null and no recorded error, oldest first.
-
-    Raises:
-        StorageError: If the rows cannot be loaded.
-    """
     return [
         document for document in repositories.pending_documents() if ERROR_KEY not in document.data
     ]
@@ -219,18 +173,6 @@ def _whole_period(text: str) -> tuple[date, date] | None:
 
 
 def parse_service_period(text: str) -> tuple[date, date]:
-    """Read a service period as typed in the app into first and last day.
-
-    Args:
-        text: A month ("Oktober 2026", "10/2026", "2026-10"), a quarter ("Q3 2026",
-            "3. Quartal 2026"), a year, a single date or a range of two dates.
-
-    Returns:
-        First and last day of the period.
-
-    Raises:
-        RenderError: If the text matches none of the accepted forms or names an impossible date.
-    """
     normalised = " ".join(text.strip().casefold().split())
     try:
         whole = _whole_period(normalised)
@@ -365,23 +307,6 @@ def translate_request(
     packages: PackageCatalogue | None = None,
     packages_path: Path = DEFAULT_PACKAGES_PATH,
 ) -> dict[str, object]:
-    """Map the form values of a requested row to the data build_document expects.
-
-    Args:
-        document: Requested row; data holds the app's form values.
-        customer: Recipient.
-        location: First location of the customer; its address goes on the document.
-        supplier_defaults: Supplier settings; small_business carries over.
-        packages: Package catalogue; read from packages_path when omitted and needed.
-        packages_path: Location of pakete.yaml.
-
-    Returns:
-        Builder data with customer address, small_business and the kind-specific fields.
-
-    Raises:
-        RenderError: If the customer has no location or a form value is missing or unreadable.
-        ConfigurationError: If the package catalogue is needed but cannot be read.
-    """
     data: dict[str, object] = {
         **_address(customer, location, document.kind),
         "small_business": supplier_defaults.small_business,
@@ -405,26 +330,14 @@ def fulfil_request(
     *,
     packages: PackageCatalogue | None = None,
 ) -> Document:
-    """Translate a requested row and complete it through build_document, or build_audit_quote.
-
-    Args:
-        document: Requested row with file_path null.
-        repositories: Data access.
-        settings: Work directory, template folder and package catalogue path.
-        packages: Package catalogue; read from settings.packages_path when omitted and needed.
-
-    Returns:
-        The completed row with date, amounts and file path.
-
-    Raises:
-        RenderError: If the request or the supplier settings are incomplete or rendering fails.
-        StorageError: If loading, uploading or updating fails.
-        ConfigurationError: If the package catalogue cannot be read.
-    """
     if document.kind is DocumentKind.AUDIT_QUOTE:
         return build_audit_quote(document, repositories, settings)
     if document.kind is DocumentKind.REVIEW_REPLIES:
         return build_review_replies(document, repositories, settings)
+    if document.kind is DocumentKind.REVIEW_CARD:
+        return build_review_card(document, repositories, settings)
+    if document.kind is DocumentKind.DIRECTORY_ENTRIES:
+        return build_directory_entries(document, repositories, settings)
     customer = repositories.customer(document.customer_id)
     locations = repositories.locations(customer.id)
     supplier = load_supplier(repositories)
@@ -450,18 +363,6 @@ def _record_failure(document: Document, repositories: Repositories, message: str
 
 
 def process_pending_requests(repositories: Repositories, settings: Settings) -> int:
-    """Issue every pending document request; a failing one gets its error recorded.
-
-    Args:
-        repositories: Data access.
-        settings: Work directory, template folder and package catalogue path.
-
-    Returns:
-        Number of documents issued.
-
-    Raises:
-        StorageError: If the pending requests cannot be listed.
-    """
     pending = pending_requests(repositories)
     if not pending:
         return 0

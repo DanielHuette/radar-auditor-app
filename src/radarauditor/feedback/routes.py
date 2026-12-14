@@ -47,6 +47,8 @@ ROUTE_LABELS = {
     "assistant:chatgpt": "ChatGPT",
     "assistant:google_ai": "Googles KI-Modus",
     "assistant:claude": "Claude",
+    "assistant:gemini": "Gemini",
+    "assistant:copilot": "Copilot",
 }
 
 

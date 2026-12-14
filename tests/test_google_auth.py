@@ -1,9 +1,3 @@
-"""Tests for the Google OAuth flow and token refresh.
-
-Context: Unit tests with respx for Google's token endpoint and a real loopback server. |
-Input: Fixtures. | Output: Assertions.
-"""
-
 import base64
 import hashlib
 import logging
@@ -34,7 +28,6 @@ STORED = {
 
 @pytest.fixture
 def oauth_settings(collector_settings: Settings) -> Settings:
-    """Settings with an OAuth desktop client."""
     return collector_settings.model_copy(
         update={
             "google_oauth_client_id": "client-id.apps.googleusercontent.com",

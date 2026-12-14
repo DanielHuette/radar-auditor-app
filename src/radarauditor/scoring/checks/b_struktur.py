@@ -62,6 +62,8 @@ ORGANISATION_KEYS = ("address", "telephone")
 SEPARATOR_PATTERN = re.compile(r"[^a-z0-9]")
 DIGITS_PATTERN = re.compile(r"\D")
 PHONE_TAIL_DIGITS = 7
+FAQ_TYPE = "FAQPage"
+QUESTION_TYPE = "Question"
 
 
 def _links_of(website: WebsiteSnapshot) -> list[tuple[str, LinkInfo]]:
@@ -538,6 +540,40 @@ def _claim_found(field: str, value: str, site_text: str) -> bool:
     return fold(value) in fold(site_text)
 
 
+def _has_name_and_address(item: dict[str, object]) -> bool:
+    address = item.get("address")
+    located = (
+        isinstance(address, str)
+        and address.strip() != ""
+        or (
+            isinstance(address, dict)
+            and any(
+                isinstance(address.get(field), str)
+                for field in ("streetAddress", "addressLocality")
+            )
+        )
+    )
+    name = item.get("name")
+    return isinstance(name, str) and name.strip() != "" and located
+
+
+def business_markup(raw: RawAudit, thresholds: Thresholds) -> CheckReturn:
+    website = crawled(raw)
+    if website is None:
+        return not_measurable("no_website")
+    pages = content_pages(website)
+    found = [
+        (str(page.url), item.get("@type"))
+        for page in pages
+        for item in schema_objects(page.json_ld)
+        if _has_name_and_address(item)
+    ]
+    if not found:
+        return CheckOutcome.FAILED, {"pages_checked": len(pages)}
+    url, kind = found[0]
+    return CheckOutcome.PASSED, {"page": url, "type": kind, "markup_objects": len(found)}
+
+
 def schema_matches_text(raw: RawAudit, thresholds: Thresholds) -> CheckReturn:
     website = crawled(raw)
     if website is None:
@@ -615,6 +651,72 @@ def consistent_name(raw: RawAudit, thresholds: Thresholds) -> CheckReturn:
     }
 
 
+def llms_wayfinder(raw: RawAudit, thresholds: Thresholds) -> CheckReturn:
+    website = crawled(raw)
+    if website is None:
+        return not_measurable("no_website")
+    found = website.llms_txt
+    if found is None:
+        return no_extended_data()
+    measured: dict[str, object] = {
+        "status": found.status,
+        "is_text": found.is_text,
+        "has_title": found.has_title,
+        "links": found.links,
+    }
+    if found.status != HTTP_OK or not found.is_text:
+        return CheckOutcome.FAILED, measured
+    if found.has_title and found.links > 0:
+        return CheckOutcome.PASSED, measured
+    return CheckOutcome.PARTIAL, measured
+
+
+def _faq_questions(page: PageSnapshot) -> int:
+    count = 0
+    for item in schema_objects(page.json_ld):
+        kinds = item.get("@type")
+        names = kinds if isinstance(kinds, list) else [kinds]
+        if FAQ_TYPE in names:
+            entities = item.get("mainEntity")
+            listed_entities = entities if isinstance(entities, list) else [entities]
+            count += sum(
+                1
+                for entity in listed_entities
+                if isinstance(entity, dict) and entity.get("@type") == QUESTION_TYPE
+            )
+    return count
+
+
+def _question_headings(page: PageSnapshot) -> int:
+    return sum(1 for level, text in page.headings if level >= 2 and text.strip().endswith("?"))
+
+
+def answer_ready_content(raw: RawAudit, thresholds: Thresholds) -> CheckReturn:
+    website = crawled(raw)
+    if website is None:
+        return not_measurable("no_website")
+    pages = content_pages(website)
+    needed = int(thresholds.get("questions_per_page", 3))
+    per_page = {
+        str(page.url): max(_question_headings(page), _faq_questions(page)) for page in pages
+    }
+    with_answers = [url for url, count in per_page.items() if count >= needed]
+    with_some = [url for url, count in per_page.items() if 0 < count < needed]
+    marked_up = [str(page.url) for page in pages if _faq_questions(page) > 0]
+    measured: dict[str, object] = {
+        "pages_total": len(pages),
+        "pages_with_questions": listed(with_answers),
+        "pages_with_few_questions": listed(with_some),
+        "pages_with_faq_markup": listed(marked_up),
+        "questions_needed": needed,
+    }
+    if with_answers:
+        return CheckOutcome.PASSED, measured
+    if with_some:
+        return CheckOutcome.PARTIAL, measured
+    return CheckOutcome.FAILED, measured
+
+
 CHECKS: dict[str, CheckFunction] = {
     "b3": titles_and_descriptions,
     "b4": heading_structure,
@@ -630,8 +732,11 @@ CHECKS: dict[str, CheckFunction] = {
     "b18": important_first,
     "b19": content_freshness,
     "b20": schema_matches_text,
+    "b23": business_markup,
     "b21": consistent_name,
     "b22": bing_same_page,
+    "b24": llms_wayfinder,
+    "b25": answer_ready_content,
 }
 
 

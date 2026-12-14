@@ -1,13 +1,3 @@
-"""Authorise the operator's Google account once and hand out access tokens on demand.
-
-Context: Audits with customer access read Business Profile, Search Console and Google Analytics
-of customers who added the operator's Google account. The installed-app OAuth 2.0 flow with PKCE
-runs once through `radarauditor google auth`; the refresh token is kept in the settings table
-under key google_oauth. Tokens and authorisation codes are never logged or printed.
-Input: OAuth client id and secret from settings, the authorisation code from the browser.
-Output: Stored GoogleGrant, short-lived access tokens.
-"""
-
 import asyncio
 import base64
 import hashlib
@@ -56,14 +46,11 @@ RECEIVED_PAGE = b"RadarAuditor received the Google authorisation. You can close 
 
 
 class GoogleGrant(BaseModel):
-    """The stored result of the consent flow."""
-
     refresh_token: SecretStr
     granted_scopes: list[str]
     obtained_at: datetime
 
     def stored_value(self) -> dict[str, object]:
-        """JSON value for the settings table, with the refresh token in clear text."""
         return {
             "refresh_token": self.refresh_token.get_secret_value(),
             "granted_scopes": self.granted_scopes,
@@ -71,14 +58,11 @@ class GoogleGrant(BaseModel):
         }
 
     def missing_scopes(self) -> list[str]:
-        """Scopes RadarAuditor asked for that the operator did not grant."""
         return [scope for scope in SCOPES if scope not in self.granted_scopes]
 
 
 @dataclass(frozen=True)
 class PkcePair:
-    """Code verifier and its S256 challenge for one consent flow."""
-
     verifier: str
     challenge: str
 
@@ -90,11 +74,6 @@ class _TokenResponse(BaseModel):
 
 
 def new_pkce_pair() -> PkcePair:
-    """Create a random code verifier and its S256 challenge.
-
-    Returns:
-        Verifier (43-128 URL-safe characters) and challenge.
-    """
     verifier = secrets.token_urlsafe(VERIFIER_BYTES)
     digest = hashlib.sha256(verifier.encode("ascii")).digest()
     challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
@@ -102,17 +81,6 @@ def new_pkce_pair() -> PkcePair:
 
 
 def client_credentials(settings: Settings) -> tuple[str, SecretStr]:
-    """Return the OAuth client id and secret.
-
-    Args:
-        settings: Runtime settings.
-
-    Returns:
-        Client id and client secret.
-
-    Raises:
-        ConfigurationError: If either value is missing.
-    """
     if not settings.google_oauth_client_id or settings.google_oauth_client_secret is None:
         raise ConfigurationError(
             "GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET must be set for Google access"
@@ -121,17 +89,6 @@ def client_credentials(settings: Settings) -> tuple[str, SecretStr]:
 
 
 def consent_url(client_id: str, redirect_uri: str, state: str, challenge: str) -> str:
-    """Build the Google consent address for all three read scopes with offline access.
-
-    Args:
-        client_id: OAuth desktop client id.
-        redirect_uri: Loopback address Google sends the browser back to.
-        state: Random value echoed back by Google.
-        challenge: PKCE S256 challenge.
-
-    Returns:
-        Address to open in the browser.
-    """
     parameters = {
         "client_id": client_id,
         "redirect_uri": redirect_uri,
@@ -147,18 +104,6 @@ def consent_url(client_id: str, redirect_uri: str, state: str, challenge: str) -
 
 
 def parse_redirect(text: str, state: str) -> str:
-    """Extract the authorisation code from a redirect address, its path, or a bare code.
-
-    Args:
-        text: Full redirect address, the path with query string, or the code alone.
-        state: The state sent with the consent address; checked when the text carries one.
-
-    Returns:
-        The authorisation code.
-
-    Raises:
-        AuthorizationError: If Google reported an error, the state differs or no code is found.
-    """
     value = text.strip()
     if not value:
         raise AuthorizationError("no authorisation code was entered")
@@ -196,23 +141,11 @@ class _RedirectHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(RECEIVED_PAGE)
 
-    def log_message(self, format: str, *args: object) -> None:
-        """Stay silent: the default access log would print the authorisation code."""
+    def log_message(self, format: str, *args: object) -> None: ...
 
 
 class LoopbackReceiver:
-    """One-shot local HTTP server that receives Google's redirect after consent."""
-
     def __init__(self, port: int = 0, timeout: float = CONSENT_TIMEOUT_SECONDS) -> None:
-        """Bind the server; port 0 lets the system choose a free port.
-
-        Args:
-            port: Local port to listen on.
-            timeout: Seconds to wait for the redirect.
-
-        Raises:
-            AuthorizationError: If the port cannot be bound.
-        """
         try:
             self._server = _RedirectServer((LOOPBACK_HOST, port), _RedirectHandler)
         except OSError as error:
@@ -221,18 +154,9 @@ class LoopbackReceiver:
 
     @property
     def redirect_uri(self) -> str:
-        """Loopback address to register as redirect target."""
         return f"http://{REDIRECT_HOST}:{self._server.server_address[1]}"
 
     def wait_for_redirect(self) -> str:
-        """Serve requests until the redirect with a code or an error arrives.
-
-        Returns:
-            Path and query string of the redirect.
-
-        Raises:
-            AuthorizationError: If no redirect arrives within the timeout.
-        """
         deadline = time.monotonic() + self._timeout
         while self._server.received is None:
             remaining = deadline - time.monotonic()
@@ -243,7 +167,6 @@ class LoopbackReceiver:
         return self._server.received
 
     def __enter__(self) -> Self:
-        """Return the bound receiver."""
         return self
 
     def __exit__(
@@ -252,7 +175,6 @@ class LoopbackReceiver:
         exc: BaseException | None,
         traceback: TracebackType | None,
     ) -> None:
-        """Close the listening socket."""
         self._server.server_close()
 
 
@@ -273,22 +195,6 @@ async def _token_request(form: dict[str, str]) -> _TokenResponse:
 async def exchange_code(
     code: str, redirect_uri: str, verifier: str, settings: Settings
 ) -> GoogleGrant:
-    """Trade the authorisation code for a refresh token.
-
-    Args:
-        code: Authorisation code from the redirect.
-        redirect_uri: The redirect address used in the consent address.
-        verifier: PKCE code verifier of this flow.
-        settings: Settings with the OAuth client.
-
-    Returns:
-        The grant with refresh token and granted scopes.
-
-    Raises:
-        ConfigurationError: If the OAuth client is not configured.
-        AuthorizationError: If Google rejects the code or returns no refresh token.
-        TransientCollectionError: If Google is unreachable after retries.
-    """
     client_id, client_secret = client_credentials(settings)
     answer = await _token_request(
         {
@@ -313,25 +219,11 @@ async def exchange_code(
 
 
 def save_grant(repositories: Repositories, grant: GoogleGrant) -> None:
-    """Store the grant in the settings table, replacing an earlier one.
-
-    Raises:
-        StorageError: If Supabase rejects the write.
-    """
     repositories.set_setting(SETTINGS_KEY, grant.stored_value())
     logger.info("Stored Google authorisation with %d scopes", len(grant.granted_scopes))
 
 
 def load_grant(repositories: Repositories) -> GoogleGrant | None:
-    """Read the stored grant.
-
-    Returns:
-        The grant, or None if the consent flow never ran.
-
-    Raises:
-        AuthorizationError: If the stored value is malformed.
-        StorageError: If Supabase cannot be read.
-    """
     value = repositories.settings_value(SETTINGS_KEY)
     if value is None:
         return None
@@ -344,21 +236,6 @@ def load_grant(repositories: Repositories) -> GoogleGrant | None:
 
 
 async def access_token(repositories: Repositories, settings: Settings) -> str:
-    """Refresh a short-lived access token from the stored refresh token.
-
-    Args:
-        repositories: Database access for the stored grant.
-        settings: Settings with the OAuth client.
-
-    Returns:
-        Bearer token valid for about an hour.
-
-    Raises:
-        AuthorizationError: If no grant is stored, the client is not configured or Google
-            rejects the refresh token.
-        TransientCollectionError: If Google is unreachable after retries.
-        StorageError: If the settings table cannot be read.
-    """
     grant = load_grant(repositories)
     if grant is None:
         raise AuthorizationError("no Google authorisation stored; run radarauditor google auth")
@@ -386,25 +263,6 @@ def authorise(
     show: Callable[[str], None],
     read_line: Callable[[], str],
 ) -> GoogleGrant:
-    """Run the consent flow and store the resulting grant.
-
-    Args:
-        settings: Settings with the OAuth client.
-        repositories: Database access to store the grant.
-        manual: Read the redirect address from read_line instead of a local server.
-        port: Local port; 0 picks a free one for the server and MANUAL_PORT for manual mode.
-        show: Writes one line for the operator.
-        read_line: Reads one line typed by the operator (manual mode only).
-
-    Returns:
-        The stored grant.
-
-    Raises:
-        ConfigurationError: If the OAuth client is not configured.
-        AuthorizationError: If consent fails, times out or the code is rejected.
-        TransientCollectionError: If Google is unreachable after retries.
-        StorageError: If the grant cannot be stored.
-    """
     client_id, _ = client_credentials(settings)
     pair = new_pkce_pair()
     state = secrets.token_urlsafe(STATE_BYTES)

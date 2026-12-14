@@ -2,138 +2,180 @@
 
 Englische Fassung: [BETRIEBSANLEITUNG.md](BETRIEBSANLEITUNG.md)
 
-So arbeitest du mit RadarAuditor, von der Website-Adresse bis zum monatlichen Vorher-Nachher-Bericht. Jeder Schritt: was du tust, was du dann siehst, das Bild dazu. Zuerst das Bild vom Handy, darunter das vom PC. Die Bilder zeigen Beispieldaten (Dachdeckerei Muster GmbH in Münster); sie entstehen mit `uv run python scripts/screenshots.py` neu.
+So arbeitest du im Alltag mit dem RadarAuditor: Audit starten, Fortschritt verfolgen, Ergebnis und Bericht ansehen, Unterlagen anfordern, Monatsprüfung und Monatsservice, und was du an der Befehlszeile tust, wenn etwas hängt.
 
-Vier Teile arbeiten zusammen:
+Diese Teile arbeiten zusammen:
 
 | Teil | Wo | Was er tut |
 |---|---|---|
-| App | Handy, Tablet, PC unter app.radarauditor.speedofthespirit.dev | Website prüfen, Auswertung zeigen, Angebot erstellen, Optimierung freigeben |
-| Sammler | Docker-Container auf dem RepoCity-Server | ermittelt den Betrieb aus der Website, holt die Daten aus dem Netz, vergibt die Punkte, lässt Claude Code auswerten, erstellt Bericht und Angebot als PDF (druckfertige Datei), lässt Claude Code die Mails lesen, die das CRM vorlegt |
-| Claude Code | auf dem Server, über dein Claude-Abo | schreibt mit `/auswerten` die Befunde, Lösungen und Texte und liest eingehende Mails; der Sammler ruft es dafür selbst auf |
-| CRM | crm.speedofthespirit.dev | Kunden, Versand jeder Mail, Aufträge, Abos, Rechnungen, Zahlungen, Mahnungen, Paket für den Steuerberater, Termine der Monatsprüfung |
+| RadarAuditor (Worker) | Docker-Container `radarauditor-worker-1` auf dem Hostinger-Server, Ordner `/opt/radarauditor` | erkennt den Betrieb aus der Website, misst, vergibt die Punkte, lässt Claude Code auswerten, erstellt Berichte und Unterlagen als PDF |
+| Kundenverwaltung | Programm der Firma auf demselben Server, nur im privaten Netz | Bereich **Audits** (starten, ansehen), Bereich **Freigaben**, Kundenakte mit Reiter **Prüfungen**, Optimierung zu einem Auftrag |
+| Cockpit | Programm der Firma auf demselben Server, nur im privaten Netz | Seite **Sichtbarkeits-Prüfung**: Lebenszeichen des Workers, Kosten, Audit für einen Kunden der Kundenverwaltung starten |
+| Befehlszeile | im Container: `docker compose exec worker radarauditor …` | Zustand, Ereignisse, Nacharbeit |
+| Claude Code | im Container, angemeldet mit dem Anthropic-Console-Schlüssel des Servers | schreibt Auswertung, Texte und Entwürfe; der Worker ruft es selbst auf |
 
-## 1. Einmalige Einrichtung
+Einrichtung und Start des Containers stehen in [SERVER.de.md](SERVER.de.md) und [SETUP.de.md](SETUP.de.md). Alle Befehle unten führst du auf dem Server im Ordner `/opt/radarauditor` aus.
 
-1. **Richte die Dienste nach [SETUP.de.md](SETUP.de.md) ein.** Supabase, Cloudflare Pages, Google Cloud, die Datei `.env`, deine Firmendaten. Danach ist die App unter app.radarauditor.speedofthespirit.dev erreichbar.
-2. **Melde dich in der App an.** Adresse im Browser öffnen, E-Mail und Passwort deines Betreiber-Kontos eingeben, **Anmelden** tippen. Du landest im Reiter **Prüfen**. Die Anmeldung bleibt auf dem Gerät gespeichert.
+## 1. Läuft der Worker?
 
-   Es gibt zwei Rollen. Der **Administrator** darf alles: Prüfungen starten, erkannte Angaben korrigieren, Angebote erstellen, Optimierungen freigeben. Jedes andere Konto darf **nur lesen**: Oben steht dann „Nur Lesen“, Formulare und Aktionsknöpfe sind ausgeblendet, und die Datenbank verweigert jede Änderung auch dann, wenn jemand die App umgeht. Zugangsdaten der Kunden (WordPress) sehen nur Administratoren. Wer Administrator ist, steht in der Tabelle `public.app_admins`.
+1. **Schau ins Cockpit.** Auf der Seite **Sichtbarkeits-Prüfung** steht oben der Kasten **Sammler** mit „Online“ oder „Offline“ und dem letzten Lebenszeichen („Letztes Lebenszeichen vor … · Version …“). Der Worker schreibt sein Lebenszeichen alle 15 Sekunden; ist es älter als zwei Minuten, zeigt das Cockpit „Offline“, und neue Audits warten, bis er wieder da ist.
+2. **Oder frag den Container.** `docker ps --filter name=radarauditor` zeigt den Worker mit `(healthy)`. Docker prüft das jede Minute mit `radarauditor worker alive`; nach drei Minuten ohne Lebenszeichen steht dort `(unhealthy)`. Das Protokoll siehst du mit `docker compose logs -f worker`.
+3. **Kann Claude Code gerade nicht auswerten,** steht im Kasten **Sammler** ein roter Hinweis mit dem Grund, und beim Starten steht „Starten gesperrt: …“. Was dann zu tun ist, steht in [Abschnitt 11](#11-wenn-claude-code-nicht-antwortet).
 
-   ![Handy: Anmeldung mit E-Mail und Passwort](bilder/anmelden-handy.png)
-   ![PC: Anmeldung](bilder/anmelden-desktop.png)
+## 2. Audit starten
 
-3. **Installier die App auf Handy und Tablet.** Oben rechts das Symbol **Einstellungen** tippen. Unter „App installieren“ steht, was zu tun ist: auf dem iPhone oder iPad in Safari auf **Teilen** tippen, dann **Zum Home-Bildschirm**; auf Android im Browser-Menü **App installieren** oder **Zum Startbildschirm hinzufügen**. Bietet der Browser die Installation direkt an, erscheint stattdessen der Knopf **Auf diesem Gerät installieren**. Danach liegt RadarAuditor als eigenes Symbol auf dem Startbildschirm.
+Es gibt zwei Arten: **Sichtbarkeit** (Katalog `config/pruefkatalog.yaml`, 70 Prüfungen in 6 Bereichen: Google, Bing und Copilot, Apple, ChatGPT, Claude, bezahlte Sichtbarkeit) und **Qualität der Webseite** (Katalog `config/qualitaetskatalog.yaml`, 35 Prüfungen in 4 Bereichen: Barrierefreiheit, Pflichtangaben, Aufbau der Startseite, Vertrauen). Jede Art gibt es als Kurz-Check und als vollständiges Audit.
 
-   ![Handy: Hinweis zum Installieren in den Einstellungen](bilder/einstellungen-installieren-handy.png)
-   ![PC: Einstellungen mit Datenquellen und Installation](bilder/einstellungen-desktop.png)
+### In der Kundenverwaltung (Bereich Audits)
 
-4. **Start den Sammler auf dem Server.** Wie in [SERVER.de.md](SERVER.de.md) beschrieben im Projektordner `docker compose up -d` ausführen; danach startet der Sammler mit dem Server von selbst. Er fragt alle 15 Sekunden nach neuen Aufträgen. Ob er läuft, zeigt `docker compose ps` (Dienst `worker`, Zustand „Up“).
-5. **Melde Claude Code einmal an.** Den Projektordner in Claude Code öffnen und mit deinem Claude-Abo anmelden. Der Sammler lässt Claude Code jede Auswertung selbst schreiben; solange Claude Code nicht antwortet, nimmt er keine neue Prüfung an. `/auswerten` von Hand brauchst du nur, wenn eine Prüfung bei „Wertet aus“ stehen bleibt.
+1. **Öffne den Bereich Audits.** Oben steht „Neuen Lauf starten“.
+2. **Wähl, was geprüft wird:** „Sichtbarkeit“ oder „Qualität der Webseite“.
+3. **Trag die Webseite des Betriebs ein,** zum Beispiel `meisterbetrieb-muster.de`. Name, Ort und Branche trägst du nicht ein; die erkennt der RadarAuditor beim Sammeln selbst.
+4. **Starte den Lauf.** **Kurz-Check starten** prüft bei der Sichtbarkeit die 40 Prüfungen des Kurz-Checks ohne Kosten je Lauf; **Audit starten** prüft alle 70 mit den bezahlten Messdiensten. Bei der Qualität prüft der Kurz-Check die Startseite am Handy und am Computer mit 26 Prüfungen ohne Claude Code, das Audit alle Seiten und alle 35 Prüfungen. Danach öffnet sich die Seite des Laufs.
 
-## 2. Ein Betrieb, von der Website-Adresse bis zum Angebot
+Steht dort, der RadarAuditor habe diese Prüfungen noch nicht gemeldet, fehlt der Prüfkatalog in der Datenbank. Der Worker schreibt ihn bei jedem Start; starten lässt sich erst, wenn er läuft.
 
-1. **Gib die Website-Adresse ein.** Reiter **Prüfen**: nur die Adresse eintragen (zum Beispiel `elektro-beispiel.de`), **Prüfen** tippen. Name, Ort, Branche und Suchbegriffe trägst du nicht ein; die ermittelt der Server beim Sammeln selbst (`src/radarauditor/collectors/identify.py`). Je Angabe gilt die erste Quelle, die sie nennt: JSON-LD auf der Startseite (unsichtbare Firmenangaben für Suchmaschinen), Impressum, Fußbereich der Website, Google-Profil.
+### Im Cockpit (Sichtbarkeits-Prüfung)
 
-   ![Handy: Reiter Prüfen mit Website-Adresse](bilder/pruefen-handy.png)
-   ![PC: Reiter Prüfen](bilder/pruefen-desktop.png)
+1. **Such im Kasten „Audit starten“ den Kunden.** Die Liste enthält die Kunden der Kundenverwaltung (Datenbankfunktion `public.radar_kundenliste`).
+2. **Kunde wählen, „Audit starten“, dann „Ja, starten“.** Das übernimmt den Kunden in den RadarAuditor (`public.radar_kunde_aus_crm`) und reiht ein vollständiges Sichtbarkeits-Audit ein (`public.queue_field_audit`). Das Cockpit meldet „Audit für … ist eingereiht.“
 
-2. **Wähl die Prüfungen aus.** Der Katalog `config/pruefkatalog.yaml` hat 62 Prüfungen in 14 Bereichen, a bis n. Oben steht „Alle Prüfungen“ mit der Zahl der eingeschalteten. Jeder Bereich hat ein Kästchen für alle seine Prüfungen und klappt auf Tippen auf; dann steht jede Prüfung mit einem Satz, warum sie zählt. Die Auswahl bleibt auf dem Gerät gespeichert und wird mit der Prüfung abgelegt (`audits.disabled_checks`); nur sie gilt für diese Prüfung. **Prüfung starten** tippen. Steht dort „Prüfungen gerade nicht möglich“, kann Claude Code auf dem Server gerade nicht auswerten; der Grund steht dabei.
+## 3. Fortschritt und Ergebnis ansehen
 
-   ![Handy: Auswahl der Prüfungen mit aufgeklapptem Bereich](bilder/pruefen-auswahl-handy.png)
-   ![PC: Auswahl der Prüfungen](bilder/pruefen-auswahl-desktop.png)
+### In der Kundenverwaltung
 
-3. **Verfolg den Fortschritt.** Die App zeigt die Schritte Wartet, Sammelt, Bewertet, Wertet aus, Fertig. Der Sammler misst die Website, die Ladezeit, das Google-Profil, die Suchergebnisse, die Verzeichnisse und die KI-Assistenten und vergibt die Punkte; im Schritt „Wertet aus“ schreibt Claude Code die Befunde, Lösungen und Texte. Das dauert je nach Größe der Website einige Minuten bis eine halbe Stunde. Findet der Server keinen Ort, bricht die Prüfung mit „Ort nicht gefunden“ ab; dann im Reiter **Auswertung** die Prüfung wählen und den Ort über **Korrigieren** eintragen. Bei **Fertig** **Auswertung ansehen** tippen.
+**Letzte Läufe** im Bereich Audits listet die letzten 100 Läufe mit Betrieb, Art (Kurz-Check, Audit, Qualitäts-Kurz-Check, Qualitäts-Audit, Monatsprüfung), Zeitpunkt, Stand und Punkten. Ein Klick öffnet die Seite des Laufs; ihre Adresse endet auf `/audit/<Audit-Nummer>`. Diese Nummer brauchst du an der Befehlszeile.
 
-   ![Handy: Fortschritt einer Prüfung](bilder/pruefen-fortschritt-handy.png)
-   ![PC: Fortschritt einer Prüfung](bilder/pruefen-fortschritt-desktop.png)
+Auf der Seite des Laufs (aktualisiert sich alle 10 Sekunden, solange er läuft):
 
-4. **Prüf, was erkannt wurde.** Oben in der Auswertung steht **Erkannt** mit Betrieb, Ort und Branche. Stimmt etwas nicht, **Korrigieren** tippen, die Angaben richtigstellen und **Neu prüfen** tippen: Das startet eine neue Prüfung derselben Website mit denselben Prüfungen.
+- **Stand** mit dem Zustand (Angefordert, Sammelt Daten, Daten gesammelt, Bewertet, Kontrolle läuft, Wartet auf Auswertung, Ausgewertet, Bericht fertig, Fehlgeschlagen, Angehalten), den Punkten von 100, der Zahl der nicht messbaren Prüfungen und einem Fehlertext, falls es einen gibt.
+- **Bericht öffnen**, sobald der Bericht fertig ist.
+- **Die Arbeitsschritte** mit Zustand (wartet, läuft, erledigt, fehlgeschlagen), Versuch und „nicht vor …“, wenn ein Schritt später wiederholt wird: Daten sammeln, Bewerten, Auswerten mit Claude, Bericht erstellen, Google-Suchen nachholen, Nachmessen.
+- **Je Bereich jede Prüfung** mit Ergebnis (bestanden, teilweise, nicht bestanden, nicht messbar, übersprungen, trifft nicht zu, nicht vorgesehen) und bei nicht gemessenen Prüfungen dem Grund.
 
-   ![Handy: Auswertung mit Erkannt und Gesprächstext](bilder/auswertung-handy.png)
-   ![PC: Auswertung mit Erkannt und Gesprächstext](bilder/auswertung-desktop.png)
+In der Kundenakte zeigt der Reiter **Prüfungen** unter „Prüfungen im RadarAuditor“ alle Läufe dieses Kunden mit Bericht.
 
-5. **Sag dem Kunden, was Sache ist.** **Das sagen Sie dem Kunden** enthält etwa fünf Sätze, die Claude Code für das Gespräch geschrieben hat (`talk_text` in `texte.json`); du kannst sie wörtlich sagen. Darunter **Die größten Hebel**: die drei Prüfungen mit dem meisten offenen Potenzial, mit den Punkten, die sie bringen; Tippen springt zur Prüfung. Weiter unten stehen **Bericht öffnen (PDF)**, das offene Potenzial, die Gesamtpunkte mit dem Radar je Bereich und die Ampel je Bereich (grün ab 75, gelb ab 50, rot darunter). Die zusätzlichen Anfragen pro Monat bei einer offenen Prüfung sind eine Schätzung, keine Zusage; sag das so.
+### Was im Hintergrund passiert
 
-   ![Handy: Die größten Hebel](bilder/auswertung-hebel-handy.png)
-   ![PC: Die größten Hebel](bilder/auswertung-hebel-desktop.png)
+1. **Sammeln.** Der Worker schätzt zuerst die Kosten der bezahlten Abfragen (Kostenvoranschlag) und misst dann Website, Ladezeit, Google-Profil, Suchergebnisse, Karten, Verzeichnisse, Werbung und die KI-Assistenten.
+2. **Bewerten.** Er vergibt die Punkte nach dem Katalog. Der Kontroll-Agent (Claude Code) prüft jede gemessene Prüfung dreifach: gesammelt, Daten, Bewertung.
+3. **Auswerten.** Claude Code schreibt mit `/auswerten` Befunde, Lösungen und Berichtstexte.
+4. **Bericht.** Der Worker erstellt den Bericht als PDF und legt ihn in der Dateiablage ab.
 
-6. **Geh die Prüfungen durch.** **Alle Prüfungen** lässt sich nach Potenzial, Bereich oder Dringlichkeit sortieren; der Schalter „Nur offenes Potenzial“ blendet Bestandenes aus. Jede Prüfung klappt auf Tippen auf: warum sie zählt, was gemessen wurde, was es den Kunden kostet und die Lösung, fertige Texte und Code mit **Kopieren**. Bei g4 („Du antwortest auf Bewertungen“) stehen die neuesten Bewertungen ohne Antwort des Inhabers als Beispiele. Darunter folgen die Platzierungen im Vergleich mit den Wettbewerbern, das Kartenraster und der Verlauf.
+Den ganzen Ablauf begleitet der Audit-Manager (Claude Code mit `/audit-begleiten`). Er arbeitet die Schritte mit `radarauditor audit run-jobs` ab, schaut sich Zustand und Ereignisse an und schreibt am Ende ein Urteil: Fertig, Unvollständig oder Fehlgeschlagen. Gescheiterte Teile übernimmt der Reparatur-Agent (Schritt „Nachmessen“).
 
-   ![Handy: Aufgeklappte Prüfung g4 mit Bewertungen ohne Antwort](bilder/auswertung-pruefung-handy.png)
-   ![PC: Aufgeklappte Prüfung g4](bilder/auswertung-pruefung-desktop.png)
-   ![Handy: Platzierungen im Vergleich mit den Wettbewerbern](bilder/auswertung-wettbewerber-handy.png)
-   ![PC: Platzierungen und Kartenraster](bilder/auswertung-wettbewerber-desktop.png)
+Hat Google eine Suche mit einer Sperrseite beantwortet, steht der Schritt „Google-Suchen nachholen“ dabei. Der Worker versucht es nach 15 Minuten, 1 Stunde, 4 Stunden und 12 Stunden erneut und bewertet dann neu; du musst nichts tun.
 
-7. **Erstell das Angebot.** Reiter **Angebot**, unter „Letzte Prüfungen“ die Prüfung wählen. Unter **Positionen** steht ein Vorschlag aus den offenen Punkten der Prüfung: die Produkte aus dem CRM, deren Bereiche durchgefallene oder teilweise bestandene Prüfungen haben, mit den Preisen aus dem CRM. Positionen abwählen oder Mengen ändern, dann **Angebot erstellen**. Ist der Betrieb noch mit keinem Kunden im CRM verbunden, sagt die App das; dann über **Prüfen** neu prüfen.
+## 4. Lebenszeichen, Kosten und Urteil im Cockpit
 
-   ![Handy: Reiter Angebot mit den letzten Prüfungen](bilder/angebot-handy.png)
-   ![PC: Reiter Angebot](bilder/angebot-desktop.png)
+Die Seite **Sichtbarkeits-Prüfung** aktualisiert sich alle 30 Sekunden.
 
-8. **Schick das Angebot ab.** **Angebot abschicken** tippen; die App zeigt die E-Mail-Adresse des Kunden aus dem CRM. Fehlt sie dort, trägst du sie ein, und sie wird im CRM gespeichert. **Jetzt abschicken**: Gibt es den Prüfbericht mit Angebot noch nicht als PDF, erstellt der Sammler ihn zuerst (lass die Seite so lange offen); dann trägt das CRM das Angebot als gesendet ein und verschickt es per Mail mit dem PDF im Anhang. Mit **PDF herunterladen** siehst du dir das PDF vorher an.
-9. **Trag die Entscheidung des Kunden ein.** **Angenommen** legt im CRM den Auftrag an, **Abgelehnt** schließt das Angebot ab. Sagt der Kunde per Mail zu, musst du nichts tippen: Claude Code liest die Antwort auf dem Server, und das CRM trägt die Annahme ein. Angebote und Aufträge liegen in der Akte des Kunden im CRM; **Kundenakte im CRM öffnen** in der Auswertung oder im Angebot öffnet sie.
+- **Sammler:** Online oder Offline, letztes Lebenszeichen, Version, und gegebenenfalls der Grund, warum Claude Code gerade nicht auswerten kann.
+- **Kosten im Monat je Dienst:** Abfragen, Kosten und Limit je Messdienst im laufenden Monat, mit Balken, wie viel vom Limit verbraucht ist. Über den Knopf **DataForSEO aufladen** kommst du zu deinem DataForSEO-Konto.
+- **Je Kunde die Audits** mit Zustand, dem Urteil des Audit-Managers (Fertig, Unvollständig, Fehlgeschlagen) samt Begründung, dem Hinweis „Monatsprüfung“, den Punkten, der Zahl fehlgeschlagener Messungen und den Meldungen des Reparatur-Agenten.
+- **Kosten und Kostenvoranschlag** (aufklappen): der Kostenvoranschlag vor dem Sammeln mit der Einschätzung „Limits reichen“, „Limit reicht nicht“ oder „Limits nicht geprüft“ und darunter die tatsächliche Kostenaufstellung je Dienst.
 
-## 3. Vom Angebot zum Kunden
+Die gemeinsame Obergrenze für alle Messdienste stellst du in der Kundenverwaltung im Bereich Audits unter **Monatslimit der Messdienste** ein (Euro im Monat, **Speichern**). Leer heißt: es gelten nur die Grenzen je Dienst. Ist die Obergrenze erreicht, gelten weitere bezahlte Prüfungen in dem Monat als nicht messbar.
 
-Ob ein Betrieb Kunde ist, steht im CRM: Ein angenommenes Angebot wird dort zum Auftrag, jede monatliche Position zu einem Abo.
+## 5. Freigabe und Versand
 
+Fertige Läufe stehen in der Kundenverwaltung im Bereich **Freigaben**. Der Link „Alle Prüfungen und den Bericht dieses Laufs ansehen“ öffnet die Seite des Laufs.
 
-1. **Hol dir den Zugang beim Kunden.** Schick ihm die [Anleitung für den Kunden](#anhang-anleitung-für-den-kunden) am Ende dieses Dokuments. Sie dauert für ihn etwa fünf Minuten.
-2. **Trag den Zugang ein.** Die Angaben gehören in die Tabelle `public.customer_access` (Supabase **Table Editor**): `google_business_profile_granted` auf `true`, sobald die Einladung angenommen ist; `search_console_property` so, wie die Property in der Search Console heißt (zum Beispiel `sc-domain:dachdeckerei-muster.de`); `google_location_name` (`locations/` und die Unternehmensprofil-ID aus den erweiterten Einstellungen des Profils); falls der Kunde Analytics nutzt, `analytics_property_id` (nur Ziffern); bei WordPress `wordpress_url`, `wordpress_user` und das Anwendungspasswort in `wordpress_app_password_encrypted`; `granted_at` auf den heutigen Tag.
-3. **Start das Audit mit Zugang.** Im Projektordner `uv run radarauditor audit run <Kunden-Kennung> --with-access`; die Monatsprüfung startet es von selbst mit Zugang, sobald der Profil-Zugang eingetragen ist. Zusätzlich holt der Sammler mit deiner einmal erteilten Google-Erlaubnis ([SETUP Abschnitt 9](SETUP.de.md#9-google-zugriff-für-audits-mit-kundenzugang)) die Wirkungszahlen: Aufrufe, Anrufe, Routenanfragen und Website-Klicks der letzten 28 Tage gegen die 28 Tage davor, Suchanfragen mit Klicks aus der Search Console, Besuche und Anfragen aus Analytics und die Antworten auf Bewertungen. Der Bericht zeigt sie im Abschnitt „Was Ihr Google-Profil heute bringt“; der Bereich „Wirkung mit Kundenzugang“ zählt nicht in den Gesamtwert.
+1. **Qualität bestätigen.** Sind alle Prüfungen gemessen, bestätigt **Freigeben** das Ergebnis. Fehlen Messungen, stehen sie mit Grund in der Liste; **Diese Prüfungen wiederholen** misst sie neu, **So freigeben** übernimmt sie als nicht messbar. Nach zwei Wiederholungen geht nur noch Wiederholen.
+2. **Verschicken.** Danach wählst du **Verschicken** (optional mit E-Mail-Adresse, falls beim Kunden keine eingetragen ist) oder **Nicht verschicken**.
 
-## 4. Erstoptimierung
+## 6. Unterlagen anfordern
 
-1. **Start die Optimierung.** Nach **Angenommen** steht im Reiter **Angebot** unter dem Angebot der Abschnitt **Optimierung** mit der Nummer des Auftrags. **Optimierung starten** tippen; der Sammler lässt Claude Code mit `/optimieren` die Änderungen als Entwürfe vorbereiten.
-2. **Gib die Entwürfe frei.** Unter **Zur Freigabe** jede Änderung mit **Änderung ansehen** prüfen (vorher und nachher), dann **Freigeben** oder **Ablehnen**. Freigegebene Änderungen wendet der Sammler an („Freigegeben, wird angewendet“).
-3. **Setz den Rest von Hand um.** Unter **Von Hand umsetzen** stehen Änderungen, die der Sammler nicht selbst vornehmen kann, mit **Kopieren**; einfügen im WordPress des Kunden, im Google-Profil oder im Website-Baukasten an der genannten Stelle. Code für den Kopfbereich der Website gehört in das Feld für zusätzlichen Code im Kopfbereich (in WordPress etwa über ein Plugin für Kopf- und Fußzeilen-Code). **Protokoll** zeigt, was angewendet wurde.
-4. **Lass die nächste Monatsprüfung die Wirkung messen.** Sie misst neu, und erledigte Punkte stehen dann auf „bestanden“. Ist die letzte Änderung des Auftrags erledigt, schließt das CRM den Auftrag ab und verschickt die Rechnung. Willst du früher wissen, ob es gewirkt hat, prüf die Website im Reiter **Prüfen** noch einmal.
+Auf der Seite eines Sichtbarkeits-Laufs steht der Kasten **Unterlagen für den Kunden**:
 
-## 5. Monatsprüfung
+1. **Bewertungskarte erstellen.** Trag vorher den Bewertungslink aus dem Google-Profil ein (unter „Rezensionen anfordern“); leer nimmt der Worker den Link aus der Google-Kennung.
+2. **Antwortentwürfe auf Bewertungen** (erst nach der Auswertung): Claude Code schreibt mit `/antworten` Entwürfe auf Bewertungen ohne Antwort des Inhabers.
+3. **Verzeichniseinträge** (erst nach der Auswertung): fertige Einträge für Verzeichnisse, in denen der Betrieb fehlt.
 
-1. **Lös die Monatsprüfung aus der Meldung aus.** Für jedes Abo meldet das CRM die Prüfung einmal im Monat fällig; im Cockpit erscheint „Monatsprüfung fällig“ mit dem Knopf **Prüfung auslösen**, der auch auf dem Sperrbildschirm geht. Der Sammler prüft den Betrieb dann neu mit dem Zweck `monthly`, mit Zugang, wenn der Profil-Zugang eingetragen ist. Die Prüfung steht im Reiter **Auswertung** unter **Letzte Prüfungen**.
-2. **Lies die Auswertung.** Claude Code wertet wie beim ersten Mal ohne Bedienung aus. Für eine Monatsprüfung mit einer früheren Prüfung schreibt es zusätzlich, was sich seit dem letzten Mal verändert hat, und der Sammler erstellt einen Monatsbericht im Vorher-Nachher-Stil statt des Verkaufsberichts. Dazu schreibt Claude Code zwei fertige Beiträge fürs Google-Profil und Antwortvorschläge zu Bewertungen. Sie stehen in der Auswertung unter **Beiträge für das Google-Profil** und **Antworten auf Bewertungen**, jeder mit **Kopieren**-Knopf; von dort fügst du sie im Google-Profil ein.
+Jeder Knopf legt eine Zeile in der Tabelle `documents` an. Der Worker erstellt die PDF, sobald er keine Audit-Arbeit hat. In der Liste darunter steht „wird erstellt“, „fehlgeschlagen“ mit Grund oder **Öffnen**. Nichts davon geht von selbst an den Kunden.
 
-   ![Handy: Beiträge und Bewertungsantworten mit Kopieren-Knopf](bilder/auswertung-texte-handy.png)
-   ![PC: Beiträge und Bewertungsantworten](bilder/auswertung-texte-desktop.png)
+## 7. Qualitäts-Audit
 
-3. **Schau dir den Verlauf an.** Unten in der Auswertung zeigt **Verlauf** die Gesamtpunkte aller Prüfungen des Kunden, hier von 41 auf 63. Über **Prüfung wechseln** öffnest du eine frühere Prüfung.
+1. **Starten** wie in Abschnitt 2, mit „Qualität der Webseite“.
+2. **Messen.** Der Worker öffnet die Seiten im Serverbrowser und prüft sie mit axe-core und eigenen Messungen.
+3. **Urteil.** Beim vollständigen Audit urteilt Claude Code mit `/qualitaet-auswerten` über die Punkte, die sich nicht rein maschinell messen lassen.
+4. **Deine Prüfliste.** Was nur ein Mensch prüfen kann (etwa Texte auf Bildern, Untertitel von Videos, Formulare, Vorlesen mit einem Bildschirmleser), steht in der Freigabe als Prüfliste. Je Punkt **Ja**, **Nein** oder **Nicht prüfbar**, optional mit Notiz für den Bericht. Jede Antwort wird in `quality_answers` gespeichert, zählt sofort in die Punkte, und der Bericht wird neu erstellt. Unbeantwortete Punkte stehen im Bericht als nicht gemessen.
+5. **Bericht weitergeben.** Qualitäts-Berichte verschickt die Freigabe nicht. Wähl dort **Nicht verschicken**, öffne den Bericht über **Bericht öffnen** und gib ihn selbst weiter.
 
-   ![Handy: Verlauf der Gesamtpunkte](bilder/auswertung-verlauf-handy.png)
-   ![PC: Verlauf der Gesamtpunkte](bilder/auswertung-verlauf-desktop.png)
+## 8. Optimierung nach einem Auftrag
 
-4. **Gib die Entwürfe des Monats frei.** Nach dem Monatsbericht bereitet der Sammler den Monatsservice vor, sobald die Erstoptimierung des Auftrags abgeschlossen ist: je neuer Bewertung ohne Antwort einen Antwortentwurf und Vorschläge zur Profilpflege (Öffnungszeiten, Fotos, Beiträge, Beschreibung), nie eine Änderung an der Website. Im Cockpit erscheint „Monatsservice: … Entwürfe für …“; der Link öffnet den Reiter **Angebot** mit den Entwürfen des Auftrags. Dort gibst du jeden Entwurf einzeln frei oder lehnst ihn ab, wie bei der Erstoptimierung. Mit Zugriff auf das Google-Profil veröffentlicht der Sammler eine freigegebene Antwort selbst; ohne Zugriff steht sie unter „Von Hand umsetzen“. Versprochen wird dem Kunden diese Arbeit, nie ein bestimmter Platz bei Google.
-5. **Schick den Bericht und den Leistungsnachweis.** Monatsbericht über **Bericht öffnen (PDF)** speichern und dem Kunden schicken. Den Leistungsnachweis erzeugt der Sammler über die Befehlszeile: `uv run radarauditor document build proof_of_service <Kunden-Kennung> <daten.json>`. Welche Angaben die Datei braucht, steht je Dokumentart am Anfang von `src/radarauditor/documents/builder.py`.
+1. **Öffne den Auftrag** in der Kundenverwaltung im Bereich **Verkauf** und dort **Optimierung**.
+2. **Änderungen vorbereiten lassen.** Claude Code bereitet mit `/optimieren` aus dem letzten Audit die Änderungen als Entwürfe vor.
+3. **Entscheiden.** Je Entwurf **Freigeben** oder **Ablehnen**. Mit Zugang zur Website (WordPress) oder zum Google-Profil setzt der Worker freigegebene Änderungen selbst um. Alles andere steht als fertiger Text da (**Text kopieren**); hast du es umgesetzt, **Erledigt**.
 
-## 6. Rechnungen, Zahlungen und Steuerberater
+## 9. Monatsprüfung und Monatsservice
 
-Der RadarAuditor schreibt keine Rechnungen. Rechnungen mit einem Nummernkreis, Zahlungen, Mahnungen und das Paket für den Steuerberater liegen im CRM.
+1. **Monatsprüfung starten.** Jedes Abo mit Prüfung wird einmal im Monat fällig. In der Kundenakte, Reiter **Prüfungen**, Abschnitt **Monatsprüfungen**, startest du sie mit **Prüfung jetzt starten**. Sie prüft die Sichtbarkeit mit derselben Auswahl wie das letzte Audit, mit Kundenzugang, sobald der Zugang zum Google-Profil eingetragen ist (Abschnitt 10).
+2. **Monatsbericht.** Gibt es schon ein vorheriges Audit, erstellt der Worker statt des Verkaufsberichts einen Vorher-Nachher-Bericht.
+3. **Monatsservice.** Nach dem Monatsbericht reiht der Worker den Monatsservice ein, wenn der Kunde ein aktives Abo hat und die Erstoptimierung dieses Auftrags abgeschlossen ist. Claude Code schreibt mit `/optimieren` je neuer Bewertung ohne Antwort einen Antwortentwurf und Vorschläge zur Profilpflege (Öffnungszeiten, Fotos, Beiträge, Beschreibung), beim Paket Plus dazu neue Texte, Verzeichniseinträge und Vorschläge für Verlinkungen. Änderungen an der Website macht der Monatsservice nie.
+4. **Freigeben.** Die Entwürfe stehen auf der Seite **Optimierung** des Abo-Auftrags und werden wie in Abschnitt 8 freigegeben oder abgelehnt. Mit Zugriff auf das Google-Profil veröffentlicht der Worker eine freigegebene Antwort selbst.
+5. **Leistungsnachweis** erstellst du an der Befehlszeile (Abschnitt 12, `document build`).
 
-## 7. Wenn etwas hakt
+## 10. Audits mit Kundenzugang
+
+1. **Hol dir den Zugang.** Schick dem Kunden die [Anleitung für den Kunden](#anhang-anleitung-für-den-kunden).
+2. **Trag den Zugang ein** in der Tabelle `public.customer_access` (über das Studio des selbst betriebenen Supabase): `google_business_profile_granted` auf `true`, `search_console_property` (zum Beispiel `sc-domain:meisterbetrieb-muster.de`), `google_location_name` (`locations/` und die Ziffern der Unternehmensprofil-ID), falls genutzt `analytics_property_id` (nur Ziffern), bei WordPress `wordpress_url`, `wordpress_user` und das Anwendungspasswort in `wordpress_app_password_encrypted`, dazu `granted_at`.
+3. **Einmal die Google-Erlaubnis erteilen** mit `docker compose exec worker radarauditor google auth --manual` (siehe [SETUP.de.md](SETUP.de.md)).
+4. **Audit mit Zugang starten:** `docker compose exec worker radarauditor audit run <Kunden-Nummer> --with-access`. Die Kunden-Nummer ist die `id` aus `public.customers`. Der Befehl gibt die Audit-Nummer aus.
+
+## 11. Wenn Claude Code nicht antwortet
+
+Claude Code läuft im Container und meldet sich mit dem Anthropic-Console-Schlüssel des Servers an (`ANTHROPIC_API_KEY`). Ein Abo oder eine Anmeldung von Hand brauchst du nicht; die Kosten gehen vom Console-Guthaben ab. Alle 10 Minuten prüft der Worker, ob Claude Code installiert ist, mit dem Schlüssel angemeldet ist und auf eine kurze Probe („Antworte nur mit OK.“) antwortet. Antwortet es nicht, nimmt der Worker keine neuen Audits an. Laufende Auswertungen versucht er nach 10 Minuten, 30 Minuten, 2 Stunden und dann alle 6 Stunden erneut; auch der Audit-Manager startet nach diesem Takt neu.
+
+Den Grund zeigt das Cockpit im Kasten **Sammler**:
+
+| Meldung | Was du tust |
+|---|---|
+| Claude Code ist nicht installiert | Container neu bauen und starten: `docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --build` |
+| Claude Code ist nicht mit dem Server-Schlüssel angemeldet | `docker compose exec worker claude auth status` muss `"loggedIn": true` und `"authMethod": "api_key"` zeigen. Sonst den Schlüssel `ANTHROPIC_API_KEY` in der Server-Einstellung prüfen (siehe [SERVER.de.md](SERVER.de.md)) und den Container neu starten (Befehl wie oben) |
+| Das Console-Guthaben von Anthropic ist aufgebraucht | Guthaben in der Anthropic Console aufladen; nach spätestens 10 Minuten nimmt der Worker wieder Audits an |
+| Claude Code hat nicht rechtzeitig geantwortet / hat mit einem Fehler geantwortet | abwarten, die nächste Probe kommt nach 10 Minuten; den genauen Fehler zeigt `docker compose logs worker` |
+
+Wenn Claude Code wieder antwortet und du nicht warten willst: `docker compose exec worker radarauditor audit run-jobs <Audit-Nummer> --retry-failed` stellt die gescheiterten Schritte zurück in die Warteschlange und arbeitet den Audit gleich ab.
+
+## 12. Befehlszeile im Container
+
+Alle Befehle laufen im Ordner `/opt/radarauditor` als `docker compose exec worker radarauditor <Befehl>`. Die Audit-Nummer steht in der Adresse der Lauf-Seite der Kundenverwaltung.
+
+| Befehl | Wofür |
+|---|---|
+| `health` | Einstellungen und Datenbankverbindung prüfen; Rückgabe 1 bei Fehler |
+| `worker alive` | Rückgabe 1, wenn der Worker drei Minuten kein Lebenszeichen gespeichert hat |
+| `audit status <Audit>` | Zustand und Punkte des Audits, jeder Schritt mit Zustand, Versuchen, „run_after“ und Fehler |
+| `audit events <Audit>` | alle Ereignisse des Audits; mit `--problems` nur fehlgeschlagene, ausgesetzte und offene Schritte |
+| `audit inspect <Audit>` | was Auswertung und Bericht enthalten, um Lücken zu finden |
+| `audit step <Audit> <Schritt>` | gespeicherter Stand eines Messschritts |
+| `audit raw <Audit> [Name]` | gespeicherte Rohantworten auflisten oder eine ausgeben |
+| `audit rerun-step <Audit> <Schritt>` | einen gescheiterten Messschritt neu ausführen, erst als einzelne Probe, dann ganz. Ein bezahlter Schritt braucht `--change "<was an der Ursache geändert wurde>"` und genug Guthaben. Rückgabe 1, solange er scheitert |
+| `audit run-jobs <Audit>` | die fälligen Schritte des Audits nacheinander abarbeiten (Sammeln, Bewerten, Auswerten, Bericht, nachgeholte Google-Suchen). `--retry-failed` stellt gescheiterte Schritte vorher zurück. Das volle Protokoll steht in der Datei, die die letzte Zeile nennt |
+| `audit run <Kunde> [--with-access]` | neues Audit für einen Kunden anlegen und einreihen |
+| `jobs pull` | wartende Auswertungen nach `/data/work/analyse/<Auftrag>/` schreiben |
+| `jobs push` | fertige Auswertungen aus `/data/work/analyse/` hochladen |
+| `report sales <Audit>` / `report monthly <Audit>` | Verkaufsbericht oder Vorher-Nachher-Bericht neu als PDF erstellen; der Pfad wird ausgegeben (auf dem Server unter `/data/work/berichte`) |
+| `document build <Art> <Kunde> <daten.json>` | Geschäftsdokument erstellen: `quote` (Angebot), `service_description` (Leistungsbeschreibung), `contract` (Vertrag), `proof_of_service` (Leistungsnachweis). Die Datei muss im Container liegen, zum Beispiel im Projektordner (`/project`). Welche Angaben sie braucht, steht in `src/radarauditor/documents/builder.py` (Klassen `QuoteFields`, `ServiceDescriptionFields`, `ContractFields`, `ProofOfServiceFields`). Die PDF landet in der Dateiablage |
+
+`jobs pull` und `jobs push` brauchst du nur, wenn eine Auswertung von Hand entstehen soll: Nach `jobs pull` liegen im Ordner des Auftrags die Eingaben; dort müssen `findings.json`, `texte.json` und, wo verlangt, `urteile.json` entstehen (Regeln in `skills/radar-auswerter/SKILL.md`, zum Beispiel mit `/auswerten <Ordner>`). `jobs push` lehnt ungültige Dateien mit der Fehlermeldung ab; der Ordner bleibt dann liegen, bis er gültig ist.
+
+## 13. Weitere Störungen
 
 | Anzeichen | Ursache | Abhilfe |
 |---|---|---|
-| Prüfung bleibt bei „Wartet“ oder „Sammelt“ | Sammler läuft nicht | auf dem Server im Projektordner `docker compose ps`, steht `worker` nicht auf „Up“: `docker compose up -d` |
-| Prüfung bleibt bei „Wertet aus“, darunter ein Hinweis mit Grund | Claude Code hat nicht geantwortet (nicht installiert, nicht angemeldet, zu langsam oder ungültige Dateien); der Sammler versucht es nach 10 Min., 30 Min., 2 Std. und dann alle 6 Std. erneut | Claude Code anmelden; wer nicht warten will: Claude Code im Projektordner öffnen, `/auswerten` eingeben |
-| Prüfung steht auf „Fehler“ | ein Dienst war dreimal nicht erreichbar, oder der Server fand keinen Ort | Fehlertext im Fortschritt lesen; im Reiter **Prüfen** neu prüfen, bei fehlendem Ort in der Auswertung **Korrigieren** |
-| „Google-Suche wird nachgeholt“ steht bei der Prüfung | Google hat die Suche mit einer Sperrseite (Captcha, „Ich bin kein Roboter“) beantwortet | nichts tun: der Server sucht nach 15 Min., 1 Std., 4 Std. und 12 Std. noch einmal und bewertet die Prüfung dann neu. Bleibt Google gesperrt, fehlen nur diese Platzierungen; dauerhaft hilft der Bezahldienst DataForSEO ([SETUP.de.md](SETUP.de.md), Abschnitt 7) |
-| App meldet „Keine Verbindung zum Server“, `uv run radarauditor health` meldet einen Fehler | Supabase hat das Projekt im kostenlosen Tarif nach einer Woche ohne Zugriff pausiert | https://supabase.com/dashboard öffnen, Projekt wählen, **Restore project**; nach wenigen Minuten geht alles wieder. Solange der Sammler läuft, greift er regelmäßig zu und das Projekt pausiert nicht |
-| App zeigt „App nicht eingerichtet“ | beim Bau fehlte eine der drei Variablen; die Seite nennt sie | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` und `VITE_CRM_ORIGIN` in `.github/workflows/deploy-app.yml` prüfen, [SETUP.de.md](SETUP.de.md), Abschnitt 2 |
-| Anmeldung: „E-Mail oder Passwort stimmt nicht“ | Tippfehler oder anderes Konto | in Supabase unter **Authentication** → **Users** prüfen; dort lässt sich ein neues Passwort setzen |
-| Angebot bleibt bei „PDF wird auf dem Server erstellt …“ | Sammler läuft nicht, oder Firmendaten fehlen | Sammler prüfen wie oben; Zeile `supplier` nach [SETUP.de.md](SETUP.de.md), Abschnitt 5 anlegen; `docker compose logs worker` zeigt den Grund |
-| PDF sieht schlicht aus, andere Schrift als die App | im Container ist die Schrift Archivo nicht installiert; der Bericht nimmt dann DejaVu Sans | stört den Inhalt nicht ([SETUP.de.md](SETUP.de.md), Abschnitt 6) |
-| PDF zeigt Kästchen statt Buchstaben | der Sammler läuft außerhalb von Docker auf einem Rechner ohne passende Schrift | den Sammler im Docker-Container laufen lassen; dort ist DejaVu Sans installiert |
-| **Angebot abschicken** wartet auf das PDF | Sammler läuft nicht, oder das PDF ist gescheitert | Sammler prüfen wie oben; nach einem gescheiterten PDF noch einmal **Jetzt abschicken** tippen, das fordert ein neues an |
-| Beim Serverstand steht „Mails lesen steht“ mit Grund | Mails lesen ist abgeschaltet (`MAIL_TRIAGE_BATCH=0`), Claude Code ist nicht angemeldet, das Abo-Kontingent ist aufgebraucht, keine Mail der letzten Ladung ließ sich lesen, oder das CRM gibt keine Mails heraus; der Server versucht es nach der nächsten Prüfung von Claude Code wieder, spätestens nach 10 Minuten | Claude Code auf dem Server anmelden; `MAIL_TRIAGE_BATCH` in der `.env` prüfen; `docker compose logs worker` zeigt die Antwort des CRM |
-| `/auswerten` meldet einen Fehler bei `jobs push` | `findings.json` passt nicht zum Audit | Claude Code die Meldung zeigen und die Datei korrigieren lassen; der Ordner bleibt unter `work/analyse/` liegen, bis er gültig ist |
+| Cockpit zeigt „Offline“, Lauf bleibt bei „Angefordert“ | Worker läuft nicht oder hängt | `docker ps --filter name=radarauditor`; Protokoll mit `docker compose logs worker`; neu starten mit dem Befehl aus [SERVER.de.md](SERVER.de.md) |
+| Lauf steht auf „Fehlgeschlagen“ | ein Dienst war dreimal nicht erreichbar, oder der Betrieb ließ sich aus der Website nicht erkennen | Fehlertext auf der Lauf-Seite lesen; `audit events <Audit> --problems`; danach neu starten oder `audit run-jobs <Audit> --retry-failed` |
+| viele Prüfungen „nicht messbar“ | Limit eines Messdienstes oder Monatslimit erreicht, Guthaben leer, oder Messung gescheitert | Grund steht bei der Prüfung; Kosten und Limits im Cockpit prüfen; einzelne Messschritte mit `audit rerun-step` |
+| Cockpit: „Limit reicht nicht“ | Kostenvoranschlag liegt über Limit oder Guthaben | Limit im Bereich Audits anheben oder DataForSEO aufladen |
+| Urteil „Unvollständig“ oder „Fehlgeschlagen“ | der Audit-Manager hat Lücken gefunden oder den Audit nicht zu Ende gebracht | Begründung im Cockpit lesen; `audit events <Audit>` und `audit inspect <Audit>` |
+| Unterlage steht auf „fehlgeschlagen“ | Angaben fehlen, etwa die Firmendaten (`supplier`) oder eine Anschrift des Kunden | Grund steht in der Liste; Angaben ergänzen und neu anfordern |
+| Messungen, die im Serverbrowser laufen (ChatGPT, Google), scheitern | die einmalige Anmeldung im Serverbrowser fehlt | Anmeldung nach [SERVER.de.md](SERVER.de.md) (Dienst `login`) |
 
-## 8. Kunden finden und ansprechen
+## 14. Kundensuche
 
-1. **Such die Betriebe eines Gewerks.** Reiter **Kunden**: Gewerk und Stadt eintragen (zum Beispiel „Dachdecker“ und „Münster“), **Betriebe suchen** tippen. Der Server liest bis zu 60 Betriebe aus Google Maps; je 20 Betriebe zählt eine Abfrage gegen die eigenen Limits der Kundensuche (Einstellungen, Quelle „Kundensuche“: Tageslimit und Monatslimit in Euro), damit die Prüfungen nie zu kurz kommen. Dieselbe Suche beantwortet er 24 Stunden lang aus dem Speicher, ohne neue Abfrage; danach löscht die Datenbank die Liste selbst (stündlich, auch wenn der Server aus ist), weil Google das Speichern nicht länger erlaubt.
-2. **Lies die Reihenfolge.** Oben stehen die Betriebe mit den meisten Lücken im Google-Profil, je mit einem Satz, warum: keine Webseite im Profil, keine Öffnungszeiten, keine Telefonnummer, keine oder wenige Fotos, keine oder deutlich weniger Bewertungen als die Hälfte der Betriebe in derselben Liste. Punkte und Schwellwerte stehen in `config/kundensuche.yaml`. Ob ein Betrieb auf Bewertungen antwortet und wie alt seine Fotos sind, liefert die Google-Schnittstelle nicht; das misst erst ein Audit.
-3. **Wähl den Kontaktweg.** Je Betrieb stehen die erlaubten Wege mit Hinweis: Brief und persönlicher Besuch sind erlaubt, ein Anruf nur mit konkretem Anlass, eine Werbe-Mail nie; deshalb gibt es weder einen Mail- noch einen Wählknopf. Im ersten Brief sagen, dass die Anschrift aus dem Google-Profil stammt und dass der Betrieb widersprechen kann. Begründung mit Quellen: [Kontaktwege](KONTAKTWEGE.de.md).
-4. **Übernimm den Betrieb.** **Ins CRM als Interessent** öffnet ein kurzes Formular: Name, Straße, Postleitzahl, Ort und Telefon aus dem öffentlichen Google-Profil abschreiben (Link im Formular), **Als Interessent speichern** tippen. Das legt den Betrieb im CRM an (oder verknüpft ihn mit dem vorhandenen Kunden gleichen Namens im selben Ort), mit einem offenen Vorgang. Die Angaben der Liste selbst übernimmt die App nicht, weil Google ihr dauerhaftes Speichern nicht erlaubt. Hat der Betrieb Werbung widersprochen, steht er in der Liste als „Hat Werbung widersprochen – nicht ansprechen.“ ohne Kontaktweg und ohne Knopf; das gilt auch, wenn der CRM-Kunde inzwischen gelöscht ist. **Audit starten** prüft die Webseite wie im Reiter **Prüfen**; ohne Webseite geht das nicht.
-5. **Wenn der Kunde überlegen möchte.** In der Auswertung eines geprüften Betriebs **Antwortentwürfe erstellen (PDF)** tippen. Der Server schreibt bis zu fünf Antworten auf echte Bewertungen ohne Antwort des Inhabers; das PDF zeigst du dem Kunden. Bei Google wird nichts veröffentlicht. Hat die Prüfung die Bewertungen nur über die Google-Schnittstelle gelesen, ist unbekannt, welche beantwortet sind; dann nennt die App das und du prüfst neu.
+Die Kundensuche sucht über Google Places bis zu 60 Betriebe eines Gewerks in einer Stadt und ordnet sie nach den Lücken in ihrem Google-Profil (Punkte und Schwellen in `config/kundensuche.yaml`). Angestoßen wird sie über die Datenbankfunktion `public.request_prospect_search(Gewerk, Stadt)`; der Worker arbeitet sie ab, wenn er frei ist. Die Ergebnisse stehen in `public.prospect_results`, je Treffer mit den erlaubten Kontaktwegen. Übernommen wird ein Betrieb über die Datenbankfunktion `public.add_prospect_to_crm`. Welche Kontaktwege erlaubt sind und warum, steht in [Kontaktwege](KONTAKTWEGE.de.md).
 
 ## Anhang: Anleitung für den Kunden
 
@@ -141,7 +183,7 @@ Diesen Abschnitt kannst du dem Kunden so schicken. Ersetze `<deine Google-Adress
 
 ---
 
-**Zugang für Ihre laufende Betreuung**
+**Zugang für Ihre SEO-Betreuung**
 
 Damit wir Ihre Einträge pflegen und die Wirkung messen können, brauchen wir Zugang zu Ihrem Google-Unternehmensprofil, zur Google Search Console und, falls Sie es nutzen, zu Google Analytics. Sie behalten die volle Kontrolle und können den Zugang jederzeit wieder entfernen. Ihr Passwort brauchen wir nicht.
 
@@ -174,3 +216,5 @@ Damit wir Ihre Einträge pflegen und die Wirkung messen können, brauchen wir Zu
 Sie erhalten keine weiteren Fragen von uns; wir melden uns, sobald alles eingerichtet ist.
 
 ---
+
+Fragen zum Betrieb: kontakt@repocity.io

@@ -57,7 +57,12 @@ blocks:
     Empfehlungsfrage enthält eines der Wörter {c:k_assistenten.RECOMMENDATION_MARKERS|list}; alle
     anderen Fragen sind Problembeschreibungen. Eine Antwort nennt den Betrieb, wenn sie als
     genannt markiert ist (mentioned) oder eine ihrer Quellen von der eigenen Domain stammt.
-    Nennquote = genannte Antworten geteilt durch alle Antworten dieser Art. Es gibt keinen Grenzwert und kein Urteil (passed oder failed) und keine Punkte: Gezeigt werden die Zahl der Antworten, die den Betrieb nennen, von allen Antworten dieser Art, daneben derselbe Wert der Wettbewerber aus demselben Audit. Ohne Antworten dieser Art ist die Prüfung nicht gemessen.
+    Nennquote = genannte Antworten geteilt durch alle Antworten dieser Art. Erreicht die
+    Nennquote den Grenzwert {t:pass_share}, gilt passed; wird der Betrieb mindestens einmal
+    genannt, partial; nie, failed. Je Antwort, die den Betrieb beim Namen nennt, zählt die Stelle:
+    1 plus die Zahl der Wettbewerber aus demselben Audit, die in der Antwort vor ihm stehen.
+    Gezeigt werden Nennquote, beste und durchschnittliche Stelle, daneben die Nennungen der
+    Wettbewerber. Ohne Antworten dieser Art ist die Prüfung nicht gemessen.
 
 checks:
   a2: >-
@@ -193,6 +198,10 @@ checks:
     Braucht den Zugang zur Search Console des Kunden; ohne Zugang nicht gemessen. Mit Zugang gilt
     passed, wenn mindestens eine Suchanfrage mit Klicks alle Leistungswörter eines Suchbegriffs
     enthält; gibt es Suchanfragen, aber keine solche, partial; gibt es keine Suchanfragen, failed.
+  m3: >-
+    Braucht die Angaben aus dem ChatGPT Business Hub des Kunden; ohne sie nicht gemessen. Mit
+    ihnen gilt passed, wenn das Profil übernommen und über Persona bestätigt ist (blauer Haken);
+    übernommen, aber nicht bestätigt, partial; nicht übernommen, failed.
   a14: >-
     Je gecrawlter Seite ist es ein Mangel, wenn die robots.txt die Kennung sperrt, wenn die
     Startseite oder eine intern verlinkte Seite einen Statuscode ungleich 200 hat, wenn noindex
@@ -258,6 +267,20 @@ checks:
     Altersgrenze. Fehlen die gesammelten Seitendaten (ältere Daten ohne Seitentext), ist die
     Prüfung nicht gemessen. Trägt keine Seite ein Datum, ist die Prüfung nicht gemessen; Jahreszahlen im
     Text werden nicht geraten.
+  b24: >-
+    Abgerufen wird /llms.txt der Website. Antwortet sie nicht mit Status 200 oder ist sie eine
+    HTML-Seite statt Text, gilt failed. Beginnt sie mit einer Überschrift (# ) und enthält
+    mindestens einen Verweis im Format [Text](Adresse), gilt passed; sonst partial. Die Prüfung
+    zählt nicht in die Note.
+  b25: >-
+    Je gemessener Seite zählen die Zwischenüberschriften (ab h2), die mit einem Fragezeichen
+    enden, und die Fragen in maschinenlesbaren Frage-Antwort-Angaben (FAQPage); es zählt der
+    größere Wert. Hat mindestens eine Seite {t:questions_per_page} oder mehr, gilt passed; hat
+    eine Seite weniger, aber mindestens eine, partial; sonst failed.
+  b23: >-
+    Gesucht werden maschinenlesbare Angaben zum Betrieb im Seitencode (strukturierte Daten) mit
+    Name und Anschrift (Straße oder Ort) auf irgendeiner gemessenen Seite. Gibt es sie, gilt
+    passed; fehlen sie überall, gilt failed. Angaben ohne Anschrift zählen nicht.
   b20: >-
     Maschinenlesbare Angaben zum Betrieb im Seitencode (Name, Telefon, Straße, Postleitzahl, Ort)
     müssen im sichtbaren Text der Website stehen. Mangel einer Seite ist ein Wert, den kein Text
@@ -306,6 +329,15 @@ checks:
     Empfehlungsfragen an Claude. {block:assistant_mentions}
   k7: >-
     Problembeschreibungen an Claude. {block:assistant_mentions}
+  k8: >-
+    Empfehlungsfragen an Gemini. {block:assistant_mentions}
+  k9: >-
+    Problembeschreibungen an Gemini. {block:assistant_mentions}
+  k10: >-
+    Empfehlungsfragen an Copilot (Copilot-Antwort in der Bing-Suche). {block:assistant_mentions}
+  k11: >-
+    Problembeschreibungen an Copilot (Copilot-Antwort in der Bing-Suche).
+    {block:assistant_mentions}
   p1: >-
     Feststellung ohne Wertung: Schaltet der Betrieb Google-Anzeigen (Anzahl der Anzeigen der
     Domain in Deutschland)? Es gibt keine Abstufung.

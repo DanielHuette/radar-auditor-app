@@ -1,9 +1,3 @@
--- The part of the CRM schema that the RadarAuditor migrations use, with the CRM's grants and policies.
--- Context: the CRM migrations live in their own repository and run in the shared project between
--- RadarAuditor migrations 005 and 006; migration tests need their tables, not their logic. | Input:
--- migrations 001-005 (public.is_admin). | Output: schema crm with customers, products and orders;
--- pg_cron's job table with schedule and unschedule, which CRM migration 003 brings in the project.
-
 create schema if not exists crm;
 
 create schema if not exists cron;

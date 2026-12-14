@@ -136,6 +136,8 @@ realtime==2.33.0
     # via supabase
 rich==15.0.0
     # via typer
+segno==1.6.6
+    # via radarauditor
 shellingham==1.5.4
     # via typer
 six==1.17.0

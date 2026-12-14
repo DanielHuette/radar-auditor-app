@@ -1,9 +1,4 @@
 #!/usr/bin/env sh
-# One-time logins in the persistent browser profile of the worker (ChatGPT, Google). Starts a
-# virtual display with the Playwright Chromium the worker uses and serves it as
-# noVNC on port 6080; docker-compose.yml publishes that port on 127.0.0.1 only, so it is reachable
-# through an SSH tunnel and nowhere else. The container ends when the browser window is closed.
-# Run by the compose service "login" while the worker is stopped (both use the same profile).
 set -eu
 
 DISPLAY_NUMBER=99
@@ -31,8 +26,6 @@ trap 'kill "$web_pid" "$vnc_pid" "$xvfb_pid" 2>/dev/null || true' EXIT INT TERM
 echo "Browser ready: open http://localhost:$WEB_PORT/vnc.html through the SSH tunnel."
 echo "Log in on every tab, then close the browser window to finish."
 
-# --password-store=basic matches Playwright, so the worker can read the cookies stored here.
-# shellcheck disable=SC2086
 "$chromium" \
     --user-data-dir="$BROWSER_PROFILE_DIR" \
     --password-store=basic \

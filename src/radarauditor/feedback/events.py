@@ -154,6 +154,7 @@ CODE_REASONS = {
     "no_place": "Es wurde kein Google-Profil gelesen",
     "no_problem_answers": "Die KI-Assistenten wurden nicht zu Problemen befragt",
     "no_profile_metrics": "Es liegen keine Profilzahlen vor",
+    "no_business_hub": "Es liegen keine Angaben aus dem ChatGPT Business Hub vor",
     "no_profile_nap": "Das Google-Profil nennt keine Firmendaten",
     "no_questions": "Es wurden keine Fragen gestellt",
     "no_ranked_keywords": "Es liegen keine Platzierungen vor",

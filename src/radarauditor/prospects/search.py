@@ -1,16 +1,3 @@
-"""Run one waiting customer search: read the list from Google, rank it, store it.
-
-Context: The worker calls run_next_search once per loop, before it claims a job, so a search waits
-at most for the job that is running. Every page of the Text Search is one request of the source
-"prospect_search", which has its own switch, daily cap and monthly cap in euros, so searching never
-uses up the caps of the audits (source "places"). Each answered page books the list price of a Text
-Search Enterprise request (places.SEARCH_PROSPECTS_SKU) through SourceGate.record_cost. A cap or
-switch that stops the first page fails the search with a German sentence; one that stops a later
-page keeps the pages read so far with a note. Nothing is sent to any business.
-Input: Repositories, Settings, a page reader (places.search_prospects outside tests).
-Output: Stored results or the recorded failure.
-"""
-
 import logging
 from collections.abc import Awaitable, Callable
 
@@ -48,16 +35,12 @@ SETTINGS_UNREADABLE = "Die Einstellungen der Datenquellen sind nicht lesbar."
 
 
 class _StoppedError(Exception):
-    """A page could not be read; carries the German reason."""
-
     def __init__(self, reason: str) -> None:
-        """Keep the reason the app shows."""
         super().__init__(reason)
         self.reason = reason
 
 
 def search_phrase(search: ProspectSearch) -> str:
-    """What is typed into Google Maps: "<trade> in <city>"."""
     return f"{search.trade} in {search.city}"
 
 
@@ -66,16 +49,6 @@ async def run_next_search(
     settings: Settings,
     read_page: PageReader = places.search_prospects,
 ) -> bool:
-    """Claim and run the oldest waiting customer search; failures are recorded, not raised.
-
-    Args:
-        repositories: Database access.
-        settings: Google key and the path of the search criteria.
-        read_page: Reads one page of the Text Search; replaced in tests.
-
-    Returns:
-        True when a search was claimed, False when none waited or claiming failed.
-    """
     try:
         claimed = repositories.claim_prospect_search()
     except RadarError as exc:
@@ -130,7 +103,6 @@ async def _read_pages(
     settings: Settings,
     read_page: PageReader,
 ) -> tuple[list[ProspectPlace], int, str | None]:
-    """Read up to max_pages pages; returns the places, the pages read and why reading stopped."""
     found: list[ProspectPlace] = []
     token: str | None = None
     for pages in range(criteria.max_pages):

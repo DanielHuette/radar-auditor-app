@@ -541,6 +541,8 @@ async def test_collect_audit_merges_every_source(
         "chatgpt",
         "google_ai",
         "claude",
+        "gemini",
+        "copilot",
     ]
     assert raw.collected_at.tzinfo is UTC
     repositories.customer.assert_called_once_with(CUSTOMER_ID)
@@ -774,6 +776,8 @@ async def test_collect_audit_skips_assistants_switched_off(
         Source.CHATGPT,
         Source.GOOGLE_AI,
         Source.CLAUDE,
+        Source.GEMINI,
+        Source.COPILOT,
     }
     sources = SourcesSettings.model_validate(
         {source.value: {"enabled": source not in assistant_sources} for source in Source}
@@ -1620,7 +1624,7 @@ async def test_collect_audit_of_a_recorded_customer_identifies_nothing_new(
 
 NOW = datetime(2026, 11, 10, 9, 30, tzinfo=UTC)
 CONFIG = Path(__file__).parents[1] / "config"
-ALL_ASSISTANTS = ["chatgpt", "google_ai", "claude"]
+ALL_ASSISTANTS = ["chatgpt", "google_ai", "claude", "gemini", "copilot"]
 TOO_MANY_REQUESTS = "Der Dienst hat zu viele Anfragen abgelehnt (Fehler 429)"
 
 
@@ -1925,7 +1929,12 @@ async def test_collect_audit_reports_a_silent_assistant_as_failed_and_halts(
         )
 
     failed = {event.route for event in places.file if event.result is Result.FAILED}
-    assert failed == {"assistant:google_ai", "assistant:claude"}
+    assert failed == {
+        "assistant:google_ai",
+        "assistant:claude",
+        "assistant:gemini",
+        "assistant:copilot",
+    }
 
 
 async def test_collect_audit_without_halt_stages_records_a_silent_assistant_and_goes_on(
@@ -1947,7 +1956,12 @@ async def test_collect_audit_without_halt_stages_records_a_silent_assistant_and_
     )
 
     failed = {event.route: event.reason for event in places.file if event.result is Result.FAILED}
-    assert set(failed) == {"assistant:google_ai", "assistant:claude"}
+    assert set(failed) == {
+        "assistant:google_ai",
+        "assistant:claude",
+        "assistant:gemini",
+        "assistant:copilot",
+    }
     assert "Keine Antwort erhalten" in failed["assistant:google_ai"]
     assert not any("wartet auf Daniel" in message for message in places.board)
     assert [answer.provider for answer in raw.assistant_answers] == ["chatgpt"]

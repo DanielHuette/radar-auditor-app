@@ -27,6 +27,7 @@ document_app = typer.Typer()
 google_app = typer.Typer()
 social_app = typer.Typer()
 keywords_app = typer.Typer()
+bing_app = typer.Typer()
 app.add_typer(worker_app, name="worker")
 app.add_typer(audit_app, name="audit")
 app.add_typer(jobs_app, name="jobs")
@@ -35,6 +36,7 @@ app.add_typer(document_app, name="document")
 app.add_typer(google_app, name="google")
 app.add_typer(social_app, name="social")
 app.add_typer(keywords_app, name="keywords")
+app.add_typer(bing_app, name="bing")
 
 
 def exits_on_error[**P](command: Callable[P, None]) -> Callable[P, None]:
@@ -177,12 +179,19 @@ def audit_events(audit_id: str, problems: bool = False) -> None:
 )
 @exits_on_error
 def audit_inspect(audit_id: str) -> None:
+    from radarauditor.db.models import AuditType
     from radarauditor.jobs.audit_inspect import inspect_lines, load_view
+    from radarauditor.quality.catalog import load_quality_catalogue
     from radarauditor.scoring.catalog import load_catalogue
 
     settings, repositories = _context()
     view = load_view(_parse_uuid(audit_id, "audit-id"), repositories)
-    for line in inspect_lines(view, load_catalogue(settings.catalogue_path)):
+    catalogue = (
+        load_quality_catalogue(settings.quality_catalogue_path)
+        if view.audit.audit_type is AuditType.QUALITY
+        else load_catalogue(settings.catalogue_path)
+    )
+    for line in inspect_lines(view, catalogue):
         typer.echo(line)
 
 
@@ -409,6 +418,26 @@ def social_check(
         raise typer.BadParameter(f"{website!r} is not a web address", param_hint="website")
     snapshot = asyncio.run(measure_website(load_settings(), start_url, name or [], max_pages))
     typer.echo(render_social(snapshot))
+
+
+@bing_app.command(
+    "compare",
+    help=(
+        "Search the phrases on Bing in the server browser and through DataForSEO and show "
+        "which of the first ten sites both routes found."
+    ),
+)
+@exits_on_error
+def bing_compare(phrase: list[str]) -> None:
+    from radarauditor.collectors.bing_compare import compare_routes, render
+    from radarauditor.collectors.quota import SourceGate
+    from radarauditor.jobs.worker import read_worker_settings
+
+    settings, repositories = _context()
+    gate = SourceGate(
+        read_worker_settings(repositories).sources, repositories.consume_source_quota, repositories
+    )
+    typer.echo(render(asyncio.run(compare_routes(settings, gate, phrase))))
 
 
 @keywords_app.command(

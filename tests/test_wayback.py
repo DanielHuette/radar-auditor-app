@@ -1,8 +1,3 @@
-"""Tests for the Wayback Machine first-capture collector.
-
-Context: Unit tests with mocked HTTP. | Input: CDX answers. | Output: Assertions.
-"""
-
 from datetime import date
 
 import httpx

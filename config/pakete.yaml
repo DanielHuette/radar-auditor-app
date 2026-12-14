@@ -1,7 +1,3 @@
-# Leistungspakete für Angebot, Leistungsbeschreibung und Vertrag. Die Preise kommen aus dem Formular der App:
-# das einmalige Paket kostet "Einrichtung, netto", das monatliche "Monatlich, netto". Die Leistungen folgen den
-# Bereichen des Prüfkatalogs (config/pruefkatalog.yaml). {package} ist der Paketname hier, {offer} das
-# Leistungspaket aus dem Formular.
 name_format: "{package} „{offer}“"
 position_format:
   once: "{package} „{offer}“, einmalig"
@@ -10,23 +6,22 @@ packages:
   - name: Erstoptimierung
     recurrence: once
     items:
-      - "Technische Grundlage der Website: verschlüsselte Adresse, Ladezeit, mobile Darstellung, Sitemap"
-      - "Seitenstruktur und Meta-Angaben: Seitentitel, Beschreibungen und Überschriften je Seite"
-      - "Inhalt und Nachfrage-Abdeckung: eine Seite je gesuchter Leistung, Texte mit Ort"
-      - "Firmendaten auf der Website: Name, Adresse und Telefonnummer einheitlich auf jeder Seite"
-      - "Strukturierte Daten: Firmen-, Leistungs- und Bewertungsangaben für Suchmaschinen und KI-Assistenten"
-      - "Google-Unternehmensprofil: vollständig ausgefüllt, Kategorien, Leistungen, Fotos, Öffnungszeiten"
-      - "Bewertungen: Ablauf zum Einholen und Beantworten von Bewertungen"
-      - "Verzeichnisse und Datenkonsistenz: Einträge in Apple Karten, Bing Places und Branchenbüchern angelegt und bereinigt"
-      - "Links und Autorität: Verweise aus Verbänden, Partnern und lokalen Seiten"
-      - "Recht und Vertrauen: Impressum, Datenschutzerklärung und Cookie-Hinweis geprüft"
-  - name: Laufende Betreuung
+      - "Technische Grundlage der Webseite: verschlüsselte Adresse, Ladezeit, Darstellung auf dem Handy, Seitenverzeichnis"
+      - "Seitentitel, Beschreibungen und Überschriften je Seite"
+      - "Eine Seite oder ein Abschnitt je gesuchter Leistung, Texte mit Ort"
+      - "Name, Adresse und Telefonnummer einheitlich auf jeder Seite"
+      - "Unsichtbare Firmenangaben für Suchmaschinen und KI-Assistenten (Firma, Leistungen, Bewertungen)"
+      - "Einträge in Apple Karten, Bing und Branchenbüchern angelegt und bereinigt"
+      - "Impressum, Datenschutzerklärung und Cookie-Hinweis auf Vorhandensein geprüft (keine Rechtsberatung)"
+      - "Protokoll, was geändert wurde"
+      - "Nicht enthalten: Google-Unternehmensprofil einrichten (eigene Leistung, 99 €), Neugestaltung der Webseite"
+  - name: SEO-Betreuung für Ihre bestehende Webseite
     recurrence: monthly
     items:
-      - "Monatliches Audit mit Bericht im Vorher-Nachher-Vergleich"
-      - "Rankings und Sichtbarkeit in der Suche: Plätze je Suchbegriff und auf der Karte beobachten"
-      - "Sichtbarkeit in KI-Assistenten: Testfragen an ChatGPT, Claude und den Google KI-Modus, Inhalte nachschärfen"
-      - "Google-Unternehmensprofil: zwei Beiträge im Monat, neue Fotos, Schutz vor fremden Änderungen"
-      - "Bewertungen: Antwortvorschläge für jede neue Bewertung"
-      - "Verzeichnisse und Datenkonsistenz: Firmendaten überwachen und Abweichungen korrigieren"
-      - "Technische Grundlage der Website: Fehler und Ladezeit überwachen"
+      - "Monatliche Prüfung mit Bericht im Vorher-Nachher-Vergleich"
+      - "Platzierungen je Suchbegriff und auf der Karte beobachten"
+      - "Sichtbarkeit in KI-Assistenten (Gemini, ChatGPT, Claude): Testfragen stellen, Inhalte nachschärfen"
+      - "Firmendaten und Einträge in Verzeichnissen überwachen, Abweichungen korrigieren"
+      - "Technik der Webseite überwachen: Fehler und Ladezeit"
+      - "Mindestlaufzeit 12 Monate, danach monatlich kündbar"
+      - "Nicht enthalten: Beiträge im Google-Profil und Antworten auf Bewertungen (Marketing, eigene Leistungen)"

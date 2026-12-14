@@ -50,6 +50,7 @@ SOURCE_LIST = frozenset(
         "https://developers.google.com/search/docs/appearance/page-experience",
         "https://developers.google.com/search/docs/appearance/ranking-systems-guide",
         "https://developers.google.com/search/docs/crawling-indexing/links-crawlable",
+        "https://developers.google.com/search/docs/appearance/structured-data/local-business",
         "https://developers.google.com/search/docs/appearance/ai-features",
         "https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers",
         "https://developers.google.com/search/docs/essentials/spam-policies",
@@ -76,9 +77,11 @@ class CheckDefinition(BaseModel):
     measurement: str
     requires_paid: bool
     requires_access: bool
+    quick_check: bool = False
     thresholds: dict[str, float | int | str]
     customer_question: str
     customer_impact: str
+    action: str = ""
 
     @property
     def counts_in_score(self) -> bool:
@@ -94,6 +97,22 @@ class AreaDefinition(BaseModel):
 
 class Catalogue(BaseModel):
     areas: list[AreaDefinition]
+
+
+def check_names(catalogue: Catalogue) -> dict[str, object]:
+    return {
+        "areas": [
+            {
+                "id": area.id,
+                "name": area.name,
+                "checks": [
+                    {"id": check.id, "name": check.name, "quick_check": check.quick_check}
+                    for check in area.checks
+                ],
+            }
+            for area in catalogue.areas
+        ]
+    }
 
 
 def load_catalogue(path: Path) -> Catalogue:

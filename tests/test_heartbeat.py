@@ -1,9 +1,3 @@
-"""Tests for capability detection and the heartbeat row.
-
-Context: Unit tests; PATH, the Claude Code CLI and the file system are faked. | Input: tmp_path.
-| Output: Assertions.
-"""
-
 import json
 import os
 import subprocess
@@ -65,7 +59,10 @@ def test_claude_missing_from_path(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize(
     ("output", "logged_in"),
     [
-        ('{"loggedIn": true, "authMethod": "oauth_token"}', True),
+        ('{"loggedIn": true, "authMethod": "api_key"}', True),
+        ('{"loggedIn": true, "authMethod": "oauth_token"}', False),
+        ('{"loggedIn": true, "authMethod": "claude.ai"}', False),
+        ('{"loggedIn": true}', False),
         ('{"loggedIn": false}', False),
         ("not json", False),
         ("[]", False),
@@ -133,16 +130,13 @@ def test_detect_capabilities_combines_every_probe(
         claude_logged_in=False,
         browser_profile=False,
         analysis_available=False,
-        analysis_reason="Claude Code ist nicht angemeldet",
-        mail_reading_available=False,
-        mail_reading_reason="Claude Code ist nicht angemeldet",
+        analysis_reason="Claude Code ist nicht mit dem Server-Schlüssel angemeldet",
     )
     assert commands == [settings.analysis_claude_command]
     ping.assert_not_called()
 
 
 def failing_ping(failure: ClaudeCodeFailure) -> MagicMock:
-    """An answer check that fails with the given kind."""
     return MagicMock(side_effect=ClaudeCodeError("no answer", failure))
 
 
@@ -150,7 +144,12 @@ def failing_ping(failure: ClaudeCodeFailure) -> MagicMock:
     ("claude_cli", "logged_in", "ping", "expected"),
     [
         (False, False, MagicMock(), (False, "Claude Code ist nicht installiert")),
-        (True, False, MagicMock(), (False, "Claude Code ist nicht angemeldet")),
+        (
+            True,
+            False,
+            MagicMock(),
+            (False, "Claude Code ist nicht mit dem Server-Schlüssel angemeldet"),
+        ),
         (True, True, MagicMock(), (True, None)),
         (
             True,
@@ -162,7 +161,7 @@ def failing_ping(failure: ClaudeCodeFailure) -> MagicMock:
             True,
             True,
             failing_ping(ClaudeCodeFailure.NOT_LOGGED_IN),
-            (False, "Claude Code ist nicht angemeldet"),
+            (False, "Claude Code ist nicht mit dem Server-Schlüssel angemeldet"),
         ),
     ],
 )
@@ -177,7 +176,12 @@ def test_analysis_state_needs_login_and_an_answer(
     ("mode", "logged_in", "available", "reason"),
     [
         ("ok", True, True, None),
-        ("not_logged_in", False, False, "Claude Code ist nicht angemeldet"),
+        (
+            "not_logged_in",
+            False,
+            False,
+            "Claude Code ist nicht mit dem Server-Schlüssel angemeldet",
+        ),
         ("error", True, False, "Claude Code hat mit einem Fehler geantwortet"),
         ("garbage", True, False, "Claude Code hat mit einem Fehler geantwortet"),
         ("sleep", True, False, "Claude Code hat nicht rechtzeitig geantwortet"),
@@ -192,7 +196,6 @@ def test_detect_capabilities_with_the_fake_cli(
     available: bool,
     reason: str | None,
 ) -> None:
-    """`claude auth status` and the short answer check through the real subprocess calls."""
     monkeypatch.setenv("FAKE_CLAUDE_MODE", mode)
     monkeypatch.setattr(claude_code, "PING_TIMEOUT_SECONDS", 1)
 
@@ -210,65 +213,6 @@ def test_detect_capabilities_with_the_fake_cli(
         assert argv == expected[1:]
 
 
-@pytest.mark.parametrize(
-    ("enabled", "available", "reason", "expected"),
-    [
-        (True, True, None, (True, None)),
-        (
-            True,
-            False,
-            "Claude Code ist nicht angemeldet",
-            (False, "Claude Code ist nicht angemeldet"),
-        ),
-        (False, True, None, (False, heartbeat.MAIL_READING_OFF)),
-        (False, False, "Claude Code ist nicht installiert", (False, heartbeat.MAIL_READING_OFF)),
-    ],
-)
-def test_mail_reading_needs_the_switch_and_claude_code(
-    enabled: bool, available: bool, reason: str | None, expected: tuple[bool, str | None]
-) -> None:
-    assert heartbeat.mail_reading_state(enabled, available, reason) == expected
-
-
-def test_mail_reading_follows_the_batch_setting(
-    monkeypatch: pytest.MonkeyPatch, settings: Settings
-) -> None:
-    monkeypatch.setattr(heartbeat, "claude_login_state", lambda command: (True, True))
-    switched_off = settings.model_copy(update={"mail_triage_batch": 0})
-
-    on = heartbeat.detect_capabilities(settings, MagicMock())
-    off = heartbeat.detect_capabilities(switched_off, MagicMock())
-
-    assert (on.mail_reading_available, on.mail_reading_reason) == (True, None)
-    assert (off.mail_reading_available, off.mail_reading_reason) == (
-        False,
-        heartbeat.MAIL_READING_OFF,
-    )
-
-
-def test_a_problem_of_the_last_mail_run_marks_mail_reading_unavailable() -> None:
-    working = WorkerCapabilities(
-        chromium=True,
-        claude_cli=True,
-        claude_logged_in=True,
-        browser_profile=True,
-        analysis_available=True,
-        mail_reading_available=True,
-    )
-
-    assert heartbeat.with_mail_problem(working, None) == working
-    marked = heartbeat.with_mail_problem(working, "Die Mails im CRM lassen sich nicht abholen")
-    assert (marked.mail_reading_available, marked.mail_reading_reason) == (
-        False,
-        "Die Mails im CRM lassen sich nicht abholen",
-    )
-    assert marked.analysis_available is True
-    off = working.model_copy(
-        update={"mail_reading_available": False, "mail_reading_reason": heartbeat.MAIL_READING_OFF}
-    )
-    assert heartbeat.with_mail_problem(off, "egal") == off
-
-
 def test_probe_detects_again_only_after_the_refresh() -> None:
     detections: list[datetime] = []
 
@@ -283,29 +227,6 @@ def test_probe_detects_again_only_after_the_refresh() -> None:
     probe.current(NOW + timedelta(minutes=10))
 
     assert len(detections) == 2
-
-
-def test_an_invalidated_probe_detects_at_the_next_beat() -> None:
-    detections: list[int] = []
-
-    def detect() -> WorkerCapabilities:
-        detections.append(1)
-        return CAPABILITIES
-
-    probe = heartbeat.CapabilityProbe(detect, refresh=timedelta(minutes=10))
-    assert probe.detected_at is None
-    probe.current(NOW)
-    assert probe.detected_at == NOW
-
-    probe.invalidate()
-    probe.current(NOW + timedelta(minutes=1))
-
-    assert len(detections) == 2
-    assert probe.detected_at == NOW + timedelta(minutes=1)
-
-
-def test_the_switched_off_mail_reading_names_no_setting() -> None:
-    assert heartbeat.MAIL_READING_OFF == "Mails lesen ist ausgeschaltet"
 
 
 def test_write_heartbeat_stores_json_under_its_key() -> None:

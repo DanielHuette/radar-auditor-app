@@ -571,3 +571,25 @@ async def test_a_missing_migration_halts_the_audit_with_plain_text_and_no_repeat
     reason = events[0].args[3]
     assert "025" in reason
     assert reason.startswith("Kontrolle angehalten")
+
+
+def test_the_control_books_the_claude_cost_in_euros(
+    fake_repositories: MagicMock, settings: Settings
+) -> None:
+    book = control_run._usage_book(
+        AUDIT_ID,
+        fake_repositories,
+        settings.model_copy(update={"anthropic_eur_per_usd": Decimal("0.9")}),
+    )
+
+    book(12, 3, Decimal("0.5"))
+
+    fake_repositories.add_audit_cost.assert_called_once_with(
+        AUDIT_ID,
+        "claude",
+        control_run.CONTROL_SERVICE,
+        calls=1,
+        cost=Decimal("0.45"),
+        tokens_in=12,
+        tokens_out=3,
+    )

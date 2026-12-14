@@ -43,7 +43,9 @@ ASSISTANT_SOURCE = "assistants"
 CATALOGUE_SOURCE_FEEDS: dict[str, frozenset[Source]] = {
     "places": frozenset({Source.PLACES, Source.GOOGLE_MAPS}),
     "serp": frozenset({Source.GOOGLE_SEARCH}),
-    ASSISTANT_SOURCE: frozenset({Source.CHATGPT, Source.CLAUDE, Source.GOOGLE_AI}),
+    ASSISTANT_SOURCE: frozenset(
+        {Source.CHATGPT, Source.CLAUDE, Source.GOOGLE_AI, Source.GEMINI, Source.COPILOT}
+    ),
     "paid": frozenset({Source.DATAFORSEO}),
     "ads_google": frozenset({Source.DATAFORSEO}),
     "ads_meta": frozenset({Source.APIFY}),
@@ -53,6 +55,10 @@ CHECK_SOURCE_FEEDS: dict[str, frozenset[Source]] = {
     "k2": frozenset({Source.CHATGPT}),
     "k6": frozenset({Source.CLAUDE}),
     "k7": frozenset({Source.CLAUDE}),
+    "k8": frozenset({Source.GEMINI}),
+    "k9": frozenset({Source.GEMINI}),
+    "k10": frozenset({Source.COPILOT}),
+    "k11": frozenset({Source.COPILOT}),
 }
 PAID_SOURCE = "paid"
 PLACES_SOURCE = "places"

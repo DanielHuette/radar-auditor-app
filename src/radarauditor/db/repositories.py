@@ -9,9 +9,10 @@ from uuid import UUID, uuid4
 
 import httpx
 from postgrest import APIError, APIResponse, SyncPostgrestClient
-from pydantic import SecretStr, ValidationError
+from pydantic import SecretStr
 from storage3.types import FileOptions
 from storage3.utils import StorageException
+from supabase.lib.client_options import DEFAULT_HEADERS
 from tenacity import (
     retry,
     retry_if_exception_type,
@@ -21,14 +22,11 @@ from tenacity import (
 
 from radarauditor.config import Settings
 from radarauditor.db.crm import (
-    AssistantRequest,
-    AssistantResult,
     CrmCustomer,
     CrmOrder,
     CrmProduct,
     CrmQuote,
     CrmQuoteItem,
-    MailTriage,
 )
 from radarauditor.db.models import (
     Audit,
@@ -56,7 +54,7 @@ from radarauditor.db.models import (
     Ranking,
     Verdict,
 )
-from radarauditor.errors import StorageError, UnreadableMailError
+from radarauditor.errors import StorageError
 from radarauditor.feedback.events import AuditEvent, Result
 from supabase import ClientOptions, create_client
 
@@ -75,7 +73,7 @@ CRM_REFUSAL_CODES = frozenset({"P0001", "P0002", "22023", "55000"})
 WORDPRESS_PASSWORD_COLUMN = "wordpress_app_password_encrypted"
 FINISHED_STATUSES = frozenset({AuditStatus.REPORTED, AuditStatus.FAILED})
 CLIENT_ERRORS = (APIError, StorageException, httpx.HTTPError)
-MISSING_SCHEMA_CODES = frozenset({"42703", "22P02", "PGRST204"})
+MISSING_SCHEMA_CODES = frozenset({"42703", "22P02", "PGRST204", "PGRST205", "42P01"})
 CONSTRAINT_VIOLATION_CODE = "23514"
 OLD_RADAR_AREAS = tuple("abcdefghijklmno")
 SCHEMA_PROBES: tuple[tuple[str, str, str, tuple[str, str] | None], ...] = (
@@ -88,6 +86,8 @@ SCHEMA_PROBES: tuple[tuple[str, str, str, tuple[str, str] | None], ...] = (
     ),
     ("023", "audit_events", "protocol", None),
     ("024", "audits", "id", ("status", AuditStatus.CONTROLLING.value)),
+    ("033", "audits", "audit_type", None),
+    ("033", "quality_answers", "audit_id,check_id,answer,note", None),
 )
 
 
@@ -129,15 +129,11 @@ def _cost(response: APIResponse, source: str) -> Decimal:
         raise StorageError(f"cost of {source} returned {value!r}") from exc
 
 
-def _claimed_mail(row: dict[str, Any]) -> MailTriage | UnreadableMailError:
-    try:
-        return MailTriage.model_validate(row)
-    except ValidationError as exc:
-        try:
-            mail_id: UUID | None = UUID(str(row.get("id")))
-        except ValueError:
-            mail_id = None
-        return UnreadableMailError(f"claimed mail {mail_id} has another shape: {exc}", mail_id)
+def role_headers(settings: Settings) -> dict[str, str]:
+    token = settings.supabase_role_token
+    if token is None:
+        return {}
+    return {"Authorization": f"Bearer {token.get_secret_value()}"}
 
 
 class Repositories:
@@ -145,6 +141,7 @@ class Repositories:
         options = ClientOptions(
             postgrest_client_timeout=DATABASE_TIMEOUT_SECONDS,
             storage_client_timeout=STORAGE_TIMEOUT_SECONDS,
+            headers={**DEFAULT_HEADERS, **role_headers(settings)},
         )
         self._client = create_client(
             str(settings.supabase_url),
@@ -531,6 +528,7 @@ class Repositories:
             self._client.table("audits")
             .select("*")
             .eq("customer_id", str(audit.customer_id))
+            .eq("audit_type", audit.audit_type.value)
             .eq("status", AuditStatus.REPORTED.value)
             .lt("requested_at", audit.requested_at.isoformat())
             .neq("id", str(audit.id))
@@ -539,6 +537,14 @@ class Repositories:
         )
         rows = _rows(self._run(query, f"load audit before {audit.id}"))
         return Audit.model_validate(rows[0]) if rows else None
+
+    def quality_answers(self, audit_id: UUID) -> list[dict[str, Any]]:
+        query = (
+            self._client.table("quality_answers")
+            .select("check_id,answer,note")
+            .eq("audit_id", str(audit_id))
+        )
+        return _rows(self._run(query, f"load quality answers of audit {audit_id}"))
 
     def audits_of_customer(self, customer_id: UUID) -> list[Audit]:
         query = (
@@ -942,61 +948,6 @@ class Repositories:
         query = self._crm().table("products").select("*").in_("id", ids)
         rows = _rows(self._run(query, f"load {len(ids)} CRM products"))
         return [CrmProduct.model_validate(row) for row in rows]
-
-    def claim_mail_triage(self, limit: int, seconds: int) -> list[MailTriage | UnreadableMailError]:
-        params: dict[str, Any] = {"p_limit": limit, "p_seconds": seconds}
-        query = self._crm().rpc("claim_mail_triage", params)
-        rows = _rows(self._run(query, "claim mails for triage", idempotent=False))
-        return [_claimed_mail(row) for row in rows]
-
-    def classify_mail_triage(self, mail_id: UUID, result: dict[str, object]) -> None:
-        params: dict[str, Any] = {"p_id": str(mail_id), "p_result": result}
-        query = self._crm().rpc("classify_mail_triage", params)
-        self._run(query, f"classify mail {mail_id}", idempotent=False)
-
-    def fail_mail_triage(self, mail_id: UUID, error: str) -> None:
-        params: dict[str, Any] = {"p_id": str(mail_id), "p_error": error}
-        query = self._crm().rpc("fail_mail_triage", params)
-        self._run(query, f"record failure of mail {mail_id}", idempotent=False)
-
-    def claim_assistant_request(self) -> AssistantRequest | None:
-        params: dict[str, Any] = {}
-        query = self._crm().rpc("claim_assistant_request", params)
-        rows = _rows(self._run(query, "claim assistant request", idempotent=False))
-        if not rows:
-            return None
-        try:
-            return AssistantRequest.model_validate(rows[0])
-        except ValidationError as exc:
-            raise StorageError(f"claim assistant request failed: unexpected row: {exc}") from exc
-
-    def orphan_recordings(self) -> list[str]:
-        params: dict[str, Any] = {}
-        query = self._crm().rpc("orphan_recordings", params)
-        rows = _rows(self._run(query, "list recordings without a request"))
-        return [str(row["path"]) for row in rows]
-
-    def save_assistant_transcript(self, request_id: UUID, text: str) -> None:
-        params: dict[str, Any] = {"p_request": str(request_id), "p_text": text}
-        query = self._crm().rpc("save_assistant_transcript", params)
-        self._run(query, f"save transcript of assistant request {request_id}", idempotent=False)
-
-    def apply_assistant_intent(
-        self, request_id: UUID, intent: dict[str, object]
-    ) -> AssistantResult:
-        params: dict[str, Any] = {"p_request": str(request_id), "p_intent": intent}
-        query = self._crm().rpc("apply_assistant_intent", params)
-        action = f"apply assistant intent of request {request_id}"
-        response = self._run(query, action, idempotent=False)
-        try:
-            return AssistantResult.model_validate(response.data)
-        except ValidationError as exc:
-            raise StorageError(f"{action} failed: unexpected answer {response.data!r}") from exc
-
-    def fail_assistant_request(self, request_id: UUID, error: str) -> None:
-        params: dict[str, Any] = {"p_request": str(request_id), "p_error": error}
-        query = self._crm().rpc("fail_assistant_request", params)
-        self._run(query, f"record failure of assistant request {request_id}", idempotent=False)
 
     def claim_prospect_search(self) -> ProspectSearch | None:
         query = self._client.rpc("claim_prospect_search", {})

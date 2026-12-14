@@ -1,9 +1,3 @@
-"""Tests for ranking the businesses of a customer search by signs of a neglected profile.
-
-Context: Pure functions over config/kundensuche.yaml and listed places. | Input: Listed places.
-| Output: Assertions.
-"""
-
 from pathlib import Path
 
 import pytest

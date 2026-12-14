@@ -1,12 +1,3 @@
--- A lead that reached the CRM before the field audit is linked instead of being created a second time.
--- Context: the web form, an unknown sender taken in by the mail worker and the phone assistant create CRM
--- customers without a city (crm.submit_inquiry, crm.intake_contact, crm.intake_call). link_crm_customer
--- from 013 matched name and city only, so the field audit of such a lead created a second CRM customer
--- without the e-mail address, and storing the address there was refused as taken. | Input: migrations
--- 001-014 and schema crm (customers). | Output: link_crm_customer that, after an exact match of name and
--- city, takes the one CRM customer of the same name without a city and gives it the city.
--- Every statement is guarded, so running the file twice changes nothing.
-
 create or replace function public.link_crm_customer(p_customer_id uuid) returns uuid
 language plpgsql security invoker set search_path = public, pg_temp as $$
 declare
@@ -21,7 +12,7 @@ begin
   if v_customer.crm_customer_id is not null then
     return v_customer.crm_customer_id;
   end if;
-  -- Neither a provisional name (the website host) nor an empty city goes to the CRM.
+
   if btrim(v_customer.city) = ''
      or lower(btrim(v_customer.name)) = coalesce(public.website_host(v_customer.website), '') then
     return null;

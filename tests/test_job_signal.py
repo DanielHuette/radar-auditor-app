@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from typing import Any, ClassVar, cast
 
 import pytest
+from pydantic import SecretStr
 from realtime import RealtimePostgresChangesListenEvent, RealtimeSubscribeStates
 from realtime._async.client import AsyncRealtimeClient
 from websockets.exceptions import ConnectionClosedError
@@ -277,9 +278,14 @@ class FakeClient:
         self.connected = False
         self.closed = False
         self.opened_channel: FakeChannel | None = None
+        self.access_token = token
         self._ws_connection = _connection(State.OPEN)
         self._listen_task = SimpleNamespace(done=lambda: False)
         FakeClient.instances.append(self)
+
+    async def set_auth(self, token: str) -> None:
+        assert not self.connected
+        self.access_token = token
 
     async def connect(self) -> None:
         self.connected = True
@@ -366,3 +372,23 @@ async def test_open_gives_up_when_the_server_never_answers(
         await job_signal.open_jobs_subscription(settings, lambda: None)
 
     assert fake_client.instances[0].closed
+
+
+async def test_a_role_token_signs_in_before_the_connection_opens(
+    fake_client: type[FakeClient], settings: Settings
+) -> None:
+    role = settings.model_copy(update={"supabase_role_token": SecretStr("role-token")})
+
+    await job_signal.open_jobs_subscription(role, lambda: None)
+
+    client = fake_client.instances[0]
+    assert client.token == settings.supabase_service_key.get_secret_value()
+    assert client.access_token == "role-token"
+
+
+async def test_without_a_role_token_the_key_is_the_access_token(
+    fake_client: type[FakeClient], settings: Settings
+) -> None:
+    await job_signal.open_jobs_subscription(settings, lambda: None)
+
+    assert fake_client.instances[0].access_token == settings.supabase_service_key.get_secret_value()

@@ -1,0 +1,84 @@
+{% extends "_layout.html" %}
+{% set kind_name = "Qualitäts-Kurz-Check" if report.quick else "Qualitäts-Audit der Webseite" %}
+{% block title %}{{ kind_name }} {{ report.customer_name }}{% endblock %}
+{% block kind %}{{ kind_name }}{% endblock %}
+{% block meta %}{{ report.start_url }}{% if report.customer_address %} · {{ report.customer_address }}{% endif %} · Stand {{ report.report_date|date }}{% endblock %}
+{% block ai_notice %}{% if report.quick %}Dieser Kurz-Check wurde vollständig von einem Prüfprogramm gemessen, ohne künstliche Intelligenz.{% else %}Die Messwerte erhebt ein Prüfprogramm im Browser. Sechs Urteile – ob Bildtexte passen, ob Linktexte verständlich sind, ob die Reihenfolge mit der Tastatur logisch ist, ob Formularbeschriftungen verständlich sind, ob die Startseite sagt, was Sie anbieten, und ob die Texte Tippfehler haben – wurden mit künstlicher Intelligenz erstellt; unsichere Fälle hat ein Mensch von Hand geprüft.{% endif %}{% endblock %}
+{% block cover_body %}
+<div class="score-block">
+  <div class="score-number">{{ report.improvements|length }}<small> {% if report.improvements|length == 1 %}Verbesserung{% else %}Verbesserungen{% endif %}</small></div>
+  <div class="score-caption">{% if report.improvements %}So viele Stellen haben wir gefunden, an denen Ihre Webseite Besucher verliert oder ein Risiko birgt. Jede steht unten mit Fundstelle, Grund und dem, was zu tun ist.{% else %}Wir haben keine Stelle gefunden, an der Ihre Webseite Besucher verliert oder ein Risiko birgt.{% endif %}</div>
+</div>
+<p class="introduction">{% if report.quick %}Der Kurz-Check misst nur Ihre Startseite, am Handy und am Computer. Das vollständige Audit prüft alle Seiten Ihrer Webseite und zusätzlich, was nur ein Mensch beurteilen kann.{% else %}Wir haben Ihre Webseite Seite für Seite am Handy und am Computer geöffnet und gemessen, ob alle Besucher sie lesen und bedienen können, ob Impressum, Datenschutzerklärung und Cookie-Einwilligung stimmen, ob die Startseite schnell zeigt, was Sie anbieten, und ob Besucher Ihnen vertrauen können.{% endif %}</p>
+{% endblock %}
+
+{% block content %}
+{% if report.improvements %}
+<section>
+  <h2>Was Sie verbessern sollten</h2>
+  <p>Das Wichtigste zuerst.</p>
+  <ol>
+  {% for item in report.improvements %}
+    <li>
+      <strong>{{ item.name }}</strong> <span class="range-label">({{ item.area }})</span><br>
+      <em>Gefunden:</em> {{ item.finding }}<br>
+      <em>Warum es zählt:</em> {{ item.impact }}<br>
+      <em>Was zu tun ist:</em> {{ item.action }}
+    </li>
+  {% endfor %}
+  </ol>
+  {% if report.total_score is not none %}<p class="range-label">Nach unserem Prüfraster erreicht Ihre Webseite derzeit {{ report.total_score|number(0) }} von 100 Punkten.</p>{% endif %}
+</section>
+{% endif %}
+
+{% for area in report.areas %}
+<section>
+  <h2>Alle Prüfungen: {{ area.name }}</h2>
+  <table>
+    <thead><tr><th>Prüfung</th><th>Ergebnis</th><th>Befund</th></tr></thead>
+    <tbody>
+    {% for line in area.checks %}
+      <tr>
+        <td><strong>{{ line.name }}</strong><br><span class="range-label">{{ line.why }}</span></td>
+        <td class="level level-{{ line.level }}">{{ line.outcome }}</td>
+        <td>{{ line.finding }}{% if line.level in ("warn", "bad") %}<br><span class="range-label">{{ line.impact }}</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+
+<section>
+  <h2>Was geprüft wurde</h2>
+  <p>Gemessen wurden {{ report.pages_measured }} Seiten, je am Handy (390 Bildpunkte breit) und am Computer (1366 Bildpunkte breit). Die Seiten folgen {{ report.templates }} verschiedenen Seitenvorlagen; von {{ report.deep_pages }} Vertreterseiten wurden zusätzlich Tastatur, Vergrößerung, schmaler Bildschirm, Textabstände und Texte auf Bildern geprüft.</p>
+  {% if report.skipped %}
+  <p>Nicht einzeln gemessen:</p>
+  <ul>
+  {% for item in report.skipped %}<li>{{ item.count }} Seiten: {{ item.label }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if report.manual_open %}
+  <p>Noch nicht von Hand geprüft: {{ report.manual_open|join(", ") }}.</p>
+  {% endif %}
+</section>
+
+<section>
+  <h2>Barrierefreiheitsgesetz</h2>
+  <p>Seit dem 28. Juni 2025 müssen Dienstleistungen im elektronischen Geschäftsverkehr, die sich an Verbraucher richten, barrierefrei sein, etwa Online-Shops und Buchungen über die Webseite (§ 1 Absatz 3 Nummer 5 Barrierefreiheitsstärkungsgesetz). Ausgenommen sind Kleinstunternehmen, die Dienstleistungen anbieten (§ 3 Absatz 3): weniger als zehn Beschäftigte und höchstens 2 Millionen Euro Jahresumsatz oder Jahresbilanzsumme (§ 2).</p>
+  <p>Auf Ihrer Webseite haben wir {% if report.law.shop and report.law.booking %}einen Online-Shop und eine Buchung über die Webseite{% elif report.law.shop %}einen Online-Shop{% elif report.law.booking %}eine Buchung über die Webseite{% else %}weder einen Online-Shop noch eine Buchung über die Webseite{% endif %} erkannt.</p>
+  {% if report.law.exception_known %}
+  <p>Nach Ihren Angaben ({% if report.law.micro_employees %}weniger als zehn Beschäftigte{% else %}zehn oder mehr Beschäftigte{% endif %}, {% if report.law.micro_turnover %}höchstens 2 Millionen Euro Jahresumsatz oder Jahresbilanzsumme{% else %}mehr als 2 Millionen Euro Jahresumsatz und Jahresbilanzsumme{% endif %}) würde die Ausnahme für Kleinstunternehmen {% if report.law.exception_applies %}greifen{% else %}nicht greifen{% endif %}.</p>
+  {% endif %}
+  <p>Das ist keine Rechtsberatung. Ob das Gesetz für Sie gilt, kann nur eine Rechtsanwältin oder ein Rechtsanwalt verbindlich sagen.</p>
+</section>
+
+<section>
+  <h2>Was dieses Audit nicht ist</h2>
+  <ul>
+    <li>Kein Prüfsiegel und keine förmliche Prüfung nach der Barrierefreie-Informationstechnik-Verordnung oder den Richtlinien für barrierefreie Webinhalte; es ersetzt keine Barrierefreiheitserklärung.</li>
+    <li>Keine Rechtsberatung: Impressum, Datenschutzerklärung und Cookie-Einwilligung wurden nur darauf geprüft, ob sie vorhanden und erreichbar sind, nicht ob jede Angabe stimmt.</li>
+    <li>Es wurden keine Formulare abgeschickt und nichts bestellt.</li>
+  </ul>
+</section>
+{% endblock %}

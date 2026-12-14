@@ -1,13 +1,3 @@
-"""Estimate the range of additional enquiries after optimisation.
-
-Context: Volume per keyword times click-through by position times enquiry rate, always as a low-high
-range and labelled as an estimate. Curves live in config/prognose.yaml, enquiry rates keyed by the
-industry groups of config/branchen.yaml. A keyword earns clicks from the organic results and from
-the local pack, so both click-through rates are added.
-Input: Keywords with volumes and positions, the customer's industry.
-Output: Forecast model.
-"""
-
 import logging
 import math
 from collections import defaultdict
@@ -37,8 +27,6 @@ Range = tuple[float, float]
 
 
 class PositionBand(BaseModel):
-    """Click-through range for positions first to last, both inclusive."""
-
     first: int = Field(ge=1)
     last: int = Field(ge=1)
     low: float = Field(ge=0, le=1)
@@ -52,8 +40,6 @@ class PositionBand(BaseModel):
 
 
 class AssumptionTexts(BaseModel):
-    """German sentences with placeholders, one per assumption kind."""
-
     click_rates: str
     target_position: str
     enquiry_rate: str
@@ -63,8 +49,6 @@ class AssumptionTexts(BaseModel):
 
 
 class ForecastCurves(BaseModel):
-    """Content of config/prognose.yaml."""
-
     organic_ctr: list[PositionBand]
     local_pack_ctr: list[PositionBand]
     enquiry_rate_by_industry: dict[str, Range]
@@ -89,7 +73,6 @@ class ForecastCurves(BaseModel):
 
 
 def _band(key: object, rates: object) -> dict[str, object]:
-    """Turn a YAML entry such as `6-10: [0.02, 0.04]` into band fields."""
     first_text, _, last_text = str(key).partition("-")
     if not isinstance(rates, list) or len(rates) != 2:
         raise ValueError(f"position {key}: expected [low, high]")
@@ -102,8 +85,6 @@ def _band(key: object, rates: object) -> dict[str, object]:
 
 
 class Forecast(BaseModel):
-    """Monthly enquiries today and after optimisation, as ranges."""
-
     enquiries_now_low: float
     enquiries_now_high: float
     enquiries_after_low: float
@@ -113,17 +94,6 @@ class Forecast(BaseModel):
 
 
 def load_curves(path: Path) -> ForecastCurves:
-    """Read and validate the forecast configuration.
-
-    Args:
-        path: Location of prognose.yaml.
-
-    Returns:
-        Parsed curves, rates and wording.
-
-    Raises:
-        ConfigurationError: If the file cannot be read or is malformed.
-    """
     try:
         content = yaml.safe_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as exc:
@@ -135,15 +105,6 @@ def load_curves(path: Path) -> ForecastCurves:
 
 
 def click_rate(bands: list[PositionBand], position: int | None) -> Range:
-    """Return the click-through range of a position; positions outside every band get zero.
-
-    Args:
-        bands: Organic or local pack curve.
-        position: Position on the results page, None if not listed.
-
-    Returns:
-        Low and high click-through rate.
-    """
     if position is None:
         return 0.0, 0.0
     for band in bands:
@@ -153,16 +114,6 @@ def click_rate(bands: list[PositionBand], position: int | None) -> Range:
 
 
 def best_positions(rankings: list[Ranking]) -> dict[UUID, tuple[int | None, int | None]]:
-    """Best organic and local pack position of the customer per keyword.
-
-    Measurements at the location itself (no grid point) win over grid measurements.
-
-    Args:
-        rankings: Rankings of one audit for every subject.
-
-    Returns:
-        Organic and local pack position per keyword id; None where not listed.
-    """
     own = [ranking for ranking in rankings if ranking.subject == CUSTOMER_SUBJECT]
     by_keyword: dict[UUID, list[Ranking]] = defaultdict(list)
     for ranking in own:
@@ -193,15 +144,6 @@ def _clicks(curves: ForecastCurves, organic: int | None, local: int | None) -> R
 
 
 def check_rate_keys(curves: ForecastCurves, industries: IndustryCatalogue) -> None:
-    """Every enquiry rate belongs to an industry group or is the default.
-
-    Args:
-        curves: Parsed prognose.yaml.
-        industries: Parsed branchen.yaml.
-
-    Raises:
-        ConfigurationError: If a rate is keyed by something other than a group id or "default".
-    """
     known = industries.ids | {DEFAULT_INDUSTRY}
     unknown = sorted(key for key in curves.enquiry_rate_by_industry if key not in known)
     if unknown:
@@ -249,25 +191,6 @@ def estimate(
     city_size: CitySize = "medium_city",
     industries: Path | None = None,
 ) -> Forecast:
-    """Compute the forecast; keywords without volume use the city-size fallback range.
-
-    Args:
-        keywords: Tracked keywords of the customer.
-        rankings: Rankings of the audit; only subject "customer" counts.
-        target_position: Position assumed after optimisation; better positions are kept.
-        curves: Location of prognose.yaml.
-        industry: Customer industry as stored: a group id, a group label or an older value
-            such as "handwerk"; values outside every group get the default rate.
-        city_size: Size class for the volume fallback.
-        industries: Location of branchen.yaml; defaults to the file next to the curves.
-
-    Returns:
-        Enquiries per month now and after optimisation, with every assumption in German.
-
-    Raises:
-        ValueError: If target_position is smaller than 1.
-        ConfigurationError: If the curves or the industry groups are missing or malformed.
-    """
     if target_position < 1:
         raise ValueError(f"target_position must be at least 1, got {target_position}")
     config, groups = _load(curves, industries)
@@ -304,7 +227,6 @@ def _enquiries(
     rate: Range,
     target_position: int,
 ) -> tuple[float, float, float, float]:
-    """Enquiries of one keyword: now low and high, after optimisation low and high."""
     volume_low, volume_high = volume
     rate_low, rate_high = rate
     organic, local = position
@@ -338,23 +260,6 @@ def _volume(
 def value_of_forecast(
     forecast: Forecast, order_value_eur: float, close_rate: float
 ) -> tuple[float, float]:
-    """Translate the enquiry range into a monthly revenue range for the sales talk.
-
-    The additional enquiries are the gains of the low and the high scenario (after minus now,
-    never negative); each is multiplied by the share of enquiries that become orders and by the
-    average order value.
-
-    Args:
-        forecast: Result of estimate.
-        order_value_eur: Average net order value in euro.
-        close_rate: Share of enquiries that become orders, between 0 and 1.
-
-    Returns:
-        Low and high additional revenue per month in euro, rounded to cents.
-
-    Raises:
-        ValueError: If the order value is negative or the close rate is outside 0 to 1.
-    """
     if order_value_eur < 0:
         raise ValueError(f"order value must not be negative, got {order_value_eur}")
     if not 0 <= close_rate <= 1:
@@ -365,17 +270,6 @@ def value_of_forecast(
 
 
 def enquiry_gain(forecast: Forecast) -> Range:
-    """Additional enquiries per month an optimisation brings, as an ordered range.
-
-    The gains of the low and the high scenario (after minus now) are never negative and are
-    sorted, so low never exceeds high.
-
-    Args:
-        forecast: Result of estimate.
-
-    Returns:
-        Low and high additional enquiries per month.
-    """
     gain_low = max(0.0, forecast.enquiries_after_low - forecast.enquiries_now_low)
     gain_high = max(0.0, forecast.enquiries_after_high - forecast.enquiries_now_high)
     low, high = sorted((gain_low, gain_high))
@@ -389,21 +283,6 @@ def report_forecast(
     curves: Path,
     industries: Path | None = None,
 ) -> Forecast:
-    """Run estimate with the target position and city size the report uses.
-
-    Args:
-        industry: Customer industry.
-        keywords: Tracked keywords of the customer.
-        rankings: Rankings of the audit.
-        curves: Location of prognose.yaml.
-        industries: Location of branchen.yaml; defaults to the file next to the curves.
-
-    Returns:
-        The forecast as printed in the sales report.
-
-    Raises:
-        ConfigurationError: If the curves or the industry groups are missing or malformed.
-    """
     config = load_curves(curves)
     return estimate(
         keywords,

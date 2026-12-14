@@ -1,4 +1,5 @@
 import logging
+import math
 import os
 import re
 import tempfile
@@ -15,6 +16,7 @@ from pydantic import BaseModel, Field, ValidationError
 from radarauditor.collectors.assistants import provider_source
 from radarauditor.collectors.patterns import host_of
 from radarauditor.collectors.snapshot import (
+    FieldScope,
     GapKeyword,
     PlaceSnapshot,
     RawAudit,
@@ -42,7 +44,13 @@ from radarauditor.reporting import charts
 from radarauditor.reporting.costs import CostStatement, cost_statement
 from radarauditor.reporting.forecast import best_positions
 from radarauditor.reporting.texts import ReportTexts, parse_texts
-from radarauditor.scoring.catalog import Catalogue, CheckDefinition, load_catalogue
+from radarauditor.scoring.catalog import (
+    Catalogue,
+    CheckDefinition,
+    find_check,
+    load_catalogue,
+)
+from radarauditor.scoring.checks.common import ceiling_outcome, number
 from radarauditor.scoring.evaluator import POINTS, area_scores, total_score
 
 logger = logging.getLogger(__name__)
@@ -74,6 +82,9 @@ GRID_CHECK = "j3"
 GAP_CHECK = "c12"
 PROFILE_CHECK = "f1"
 RANKING_CHECKS = ("j1", "j2")
+SPEED_CHECK = "a2"
+MILLISECONDS_PER_TENTH = 100
+TENTHS_PER_SECOND = 10
 SITE_FILE_CHARACTERS = re.compile(r"[^a-z0-9.-]+")
 PROJECT_FILE_SUFFIX = ".pdf"
 ASSISTANT_ROUTE = "assistant:"
@@ -88,6 +99,11 @@ WARN_BELOW = Decimal(charts.WARN_BELOW)
 
 Trend = Literal["up", "down", "same"]
 Level = Literal["ok", "warn", "bad"]
+SPEED_LEVELS: dict[CheckOutcome, Level] = {
+    CheckOutcome.PASSED: "ok",
+    CheckOutcome.PARTIAL: "warn",
+    CheckOutcome.FAILED: "bad",
+}
 
 
 class ChartTitles(BaseModel):
@@ -214,6 +230,27 @@ class ChartFiles(BaseModel):
     trend: str | None = None
 
 
+class MobileSpeed(BaseModel):
+    url: str
+    runs: int
+    performance: int
+    good_seconds: Decimal
+    poor_seconds: Decimal
+    lab_seconds: Decimal
+    lab_level: Level
+    visitor_scope: FieldScope | None = None
+    visitor_seconds: Decimal | None = None
+    visitor_level: Level | None = None
+
+    @property
+    def rated_seconds(self) -> Decimal:
+        return self.lab_seconds if self.visitor_seconds is None else self.visitor_seconds
+
+    @property
+    def rated_level(self) -> Level:
+        return self.lab_level if self.visitor_level is None else self.visitor_level
+
+
 class SalesReport(BaseModel):
     customer_name: str
     customer_address: str
@@ -240,6 +277,7 @@ class SalesReport(BaseModel):
     assistants: list[AssistantLine] = Field(default_factory=list)
     comparison_note: str | None = None
     costs: CostStatement | None = None
+    mobile_speed: MobileSpeed | None = None
 
     @property
     def failed_count(self) -> int:
@@ -354,7 +392,7 @@ def load_raw(repositories: Repositories, audit: Audit, scratch: Path) -> RawAudi
         return None
 
 
-def _level(score: Decimal) -> Level:
+def score_level(score: Decimal) -> Level:
     if score < BAD_BELOW:
         return "bad"
     if score < WARN_BELOW:
@@ -372,7 +410,7 @@ def area_lines(results: list[CheckResult], catalogue: Catalogue) -> list[AreaLin
                 area_id=area_id,
                 name=names[area_id],
                 score=score,
-                level=_level(score),
+                level=score_level(score),
                 counted=counted,
                 ratable=ratable,
             )
@@ -749,6 +787,45 @@ def _counted(result: CheckResult | None) -> bool:
     return result is not None and result.outcome in POINTS and result.verdicts_all_ok
 
 
+def seconds_rounded_up(milliseconds: float) -> Decimal:
+    return Decimal(math.ceil(milliseconds / MILLISECONDS_PER_TENTH)) / TENTHS_PER_SECOND
+
+
+def mobile_speed(
+    raw: RawAudit | None, results: list[CheckResult], catalogue: Catalogue
+) -> MobileSpeed | None:
+    result = next((item for item in results if item.check_id == SPEED_CHECK), None)
+    speed = raw.pagespeed if raw is not None else None
+    if speed is None or speed.lab is None or not _counted(result):
+        return None
+    thresholds = find_check(catalogue, SPEED_CHECK).thresholds
+    good_ms, poor_ms = number(thresholds, "lcp_good_ms"), number(thresholds, "lcp_poor_ms")
+
+    def level(lcp_ms: int) -> Level:
+        return SPEED_LEVELS[ceiling_outcome(lcp_ms, good_ms, poor_ms)]
+
+    lab_ms = speed.lab.lcp_ms
+    figures = MobileSpeed(
+        url=str(speed.url),
+        runs=speed.lab.runs,
+        performance=speed.mobile_performance,
+        good_seconds=seconds_rounded_up(good_ms),
+        poor_seconds=seconds_rounded_up(poor_ms),
+        lab_seconds=seconds_rounded_up(lab_ms),
+        lab_level=level(lab_ms),
+    )
+    visitors = speed.field_data
+    if visitors is None or visitors.lcp_ms is None:
+        return figures
+    return figures.model_copy(
+        update={
+            "visitor_scope": visitors.scope,
+            "visitor_seconds": seconds_rounded_up(visitors.lcp_ms),
+            "visitor_level": level(visitors.lcp_ms),
+        }
+    )
+
+
 def gap_keywords(results: list[CheckResult]) -> list[GapKeyword]:
     result = next((item for item in results if item.check_id == GAP_CHECK), None)
     if not _counted(result) or result is None:
@@ -906,7 +983,7 @@ def _costs(
     )
 
 
-def _address(location: Location) -> str:
+def location_address(location: Location) -> str:
     town = f"{location.postal_code} {location.city}".strip()
     return ", ".join(part for part in (location.street.strip(), town) if part)
 
@@ -944,7 +1021,7 @@ def sales_report_context(
         assistants=assistant_lines(raw, labels),
         comparison_note=comparison_note(raw, bundle.results, catalogue, labels),
         customer_name=customer.name,
-        customer_address=_address(locations[0]) if locations else customer.city,
+        customer_address=location_address(locations[0]) if locations else customer.city,
         report_date=_today(),
         site=site_name(customer.website, customer.name),
         total_score=_total(audit, bundle.results, catalogue),
@@ -964,6 +1041,7 @@ def sales_report_context(
         profile=profile_lines(raw, labels),
         keyword_gap=gap_keywords(bundle.results),
         costs=_costs(repositories, audit_id, labels, settings),
+        mobile_speed=mobile_speed(raw, bundle.results, catalogue),
     )
 
 
@@ -981,16 +1059,18 @@ def site_name(website: object, customer_name: str) -> str:
 
 def deliverable_path(settings: Settings, audit_id: UUID, prefix: str, site: str) -> Path:
     name = f"{prefix}_{site}{PROJECT_FILE_SUFFIX}"
-    folder = settings.analysis_project_dir
+    folder = settings.report_dir or settings.analysis_project_dir
+    if settings.report_dir is not None:
+        folder.mkdir(parents=True, exist_ok=True)
     if not (folder.is_dir() and os.access(folder, os.W_OK)):
         raise RenderError(
-            f"cannot write {name} of audit {audit_id}: the project folder {folder} "
-            "does not exist or is not writable; set ANALYSIS_PROJECT_DIR to a writable folder"
+            f"cannot write {name} of audit {audit_id}: the folder {folder} "
+            "does not exist or is not writable; set REPORT_DIR to a writable folder"
         )
     return folder / name
 
 
-def _render(settings: Settings, template: str, report: BaseModel, output: Path) -> Path:
+def render_report(settings: Settings, template: str, report: BaseModel, output: Path) -> Path:
     html = render_template(
         settings.templates_dir / REPORT_TEMPLATE_DIR, template, {"report": report}
     )
@@ -1001,7 +1081,7 @@ def build_sales_report(audit_id: UUID, repositories: Repositories, settings: Set
     with tempfile.TemporaryDirectory(prefix="radar-report-") as scratch:
         report = sales_report_context(audit_id, repositories, settings, Path(scratch))
         output = deliverable_path(settings, audit_id, SALES_FILE_PREFIX, report.site)
-        return _render(settings, SALES_TEMPLATE, report, output)
+        return render_report(settings, SALES_TEMPLATE, report, output)
 
 
 def recommendation_context(
@@ -1014,7 +1094,7 @@ def recommendation_context(
     catalogue = load_catalogue(settings.catalogue_path)
     return RecommendationReport(
         customer_name=customer.name,
-        customer_address=_address(locations[0]) if locations else customer.city,
+        customer_address=location_address(locations[0]) if locations else customer.city,
         report_date=_today(),
         site=site_name(customer.website, customer.name),
         actions=_one_action_per_check(finding_lines(bundle.findings, bundle.results, catalogue)),
@@ -1034,7 +1114,7 @@ def _one_action_per_check(lines: list[FindingLine]) -> list[FindingLine]:
 def build_recommendation(audit_id: UUID, repositories: Repositories, settings: Settings) -> Path:
     report = recommendation_context(audit_id, repositories, settings)
     output = deliverable_path(settings, audit_id, RECOMMENDATION_FILE_PREFIX, report.site)
-    return _render(settings, RECOMMENDATION_TEMPLATE, report, output)
+    return render_report(settings, RECOMMENDATION_TEMPLATE, report, output)
 
 
 def _score_trend(before: Decimal | None, after: Decimal | None) -> Trend:
@@ -1125,7 +1205,12 @@ def monthly_report_context(
     labels = load_labels(settings.templates_dir)
     current = _bundle(repositories, audit)
     previous = _bundle(repositories, previous_audit)
-    history = score_history(repositories.audits_of_customer(audit.customer_id), audit)
+    same_type = [
+        item
+        for item in repositories.audits_of_customer(audit.customer_id)
+        if item.audit_type is audit.audit_type
+    ]
+    history = score_history(same_type, audit)
     files = _trend_charts(history, work_dir, labels)
     total = _total_change(previous, current, catalogue)
     raw = load_raw(repositories, audit, work_dir)
@@ -1172,4 +1257,4 @@ def build_monthly_report(audit_id: UUID, repositories: Repositories, settings: S
         output = _report_path(
             settings, audit_id, MONTHLY_FILE_PREFIX, report.customer_name, report.report_date
         )
-        return _render(settings, MONTHLY_TEMPLATE, report, output)
+        return render_report(settings, MONTHLY_TEMPLATE, report, output)

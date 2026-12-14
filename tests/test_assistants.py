@@ -16,7 +16,13 @@ from test_assistant_pages import (
 )
 from test_openai_price import PRICE_LINE, routes_with
 
-from radarauditor.collectors import assistant_pages, assistants, google_ai_mode, openai_price
+from radarauditor.collectors import (
+    assistant_pages,
+    assistants,
+    google_ai_mode,
+    llm_scraper,
+    openai_price,
+)
 from radarauditor.collectors.browser import BrowserService
 from radarauditor.collectors.quota import SourceGate
 from radarauditor.collectors.snapshot import PhaseTiming
@@ -738,7 +744,8 @@ def test_provider_source_knows_current_and_legacy_names() -> None:
     assert assistants.provider_source("chatgpt") is Source.CHATGPT
     assert assistants.provider_source("openai") is Source.CHATGPT
     assert assistants.provider_source("claude") is Source.CLAUDE
-    assert assistants.provider_source("copilot") is None
+    assert assistants.provider_source("copilot") is Source.COPILOT
+    assert assistants.provider_source("perplexity") is None
 
 
 @pytest.mark.parametrize(
@@ -1027,3 +1034,88 @@ def test_a_model_without_a_price_is_no_paid_fallback(paid_keys: Settings) -> Non
 
     assert assistants.has_api_fallback(paid_keys, "chatgpt") is True
     assert assistants.has_api_fallback(unpriced, "chatgpt") is False
+
+
+def _fake_gemini(
+    monkeypatch: pytest.MonkeyPatch,
+    answers: dict[int, llm_scraper.ScrapedAnswer],
+    failed: dict[int, str],
+) -> list[list[str]]:
+    calls: list[list[str]] = []
+
+    async def ask(client: object, questions: list[str]) -> llm_scraper.ScrapedBatch:
+        calls.append(questions)
+        return llm_scraper.ScrapedBatch(answers, failed)
+
+    monkeypatch.setattr(llm_scraper, "ask_gemini", ask)
+    return calls
+
+
+@pytest.mark.usefixtures("two_repeats")
+async def test_ask_all_asks_gemini_through_dataforseo_without_a_browser(
+    collector_settings: Settings, fake_browser: BrowserFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    named = llm_scraper.ScrapedAnswer("Dachdeckerei Hollenbeck ist gut.", ["https://hollenbeck.de"])
+    calls = _fake_gemini(monkeypatch, {0: named, 1: named}, {})
+    gate, counted = _gate(Source.GEMINI, Source.DATAFORSEO)
+    opened: list[str] = []
+
+    def browser_for(name: str) -> BrowserService:
+        opened.append(name)
+        return fake_browser([]).service
+
+    answers = await assistants.ask_all(
+        QUESTIONS,
+        BUSINESS,
+        _ai_mode_settings(collector_settings),
+        gate,
+        fake_browser([]).service,
+        browser_for=browser_for,
+    )
+
+    assert [(answer.provider, answer.route, answer.mentioned) for answer in answers] == [
+        ("gemini", "dataforseo", True)
+    ] * 2
+    assert answers[0].cited_sources == ["https://hollenbeck.de"]
+    assert calls == [QUESTIONS * 2]
+    assert opened == []
+    assert counted == ["gemini"] * 2
+
+
+@pytest.mark.usefixtures("two_repeats")
+async def test_ask_all_names_the_failed_gemini_questions(
+    collector_settings: Settings, fake_browser: BrowserFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _fake_gemini(monkeypatch, {1: llm_scraper.ScrapedAnswer("Antwort", [])}, {0: "Task failed"})
+    reasons: dict[str, str] = {}
+
+    answers = await assistants.ask_all(
+        QUESTIONS,
+        BUSINESS,
+        _ai_mode_settings(collector_settings),
+        _gate(Source.GEMINI, Source.DATAFORSEO)[0],
+        fake_browser([]).service,
+        reasons=reasons,
+    )
+
+    assert len(answers) == 1
+    assert reasons == {"gemini": "1 of 2 Gemini questions failed: Task failed"}
+
+
+@pytest.mark.usefixtures("two_repeats")
+async def test_ask_all_reports_missing_dataforseo_credentials_for_gemini(
+    collector_settings: Settings, fake_browser: BrowserFactory
+) -> None:
+    reasons: dict[str, str] = {}
+
+    with pytest.raises(CollectionError, match="no assistant answered"):
+        await assistants.ask_all(
+            QUESTIONS,
+            BUSINESS,
+            collector_settings,
+            _gate(Source.GEMINI, Source.DATAFORSEO)[0],
+            fake_browser([]).service,
+            reasons=reasons,
+        )
+
+    assert set(reasons) == {"gemini"}

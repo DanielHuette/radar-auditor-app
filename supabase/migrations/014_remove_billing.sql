@@ -1,13 +1,3 @@
--- Billing leaves the RadarAuditor: invoices, credit notes, payments, invoice numbers, the monthly run and the customer phase.
--- Context: decided on 24 October 2026, the CRM owns customer status, invoices, payments, the tax adviser package and the
--- monthly audit dates; the RadarAuditor only audits, evaluates and writes quotes. | Input: migrations 001-013. |
--- Output: no tables payments and invoice_counters, no functions next_invoice_number and forbid_invoice_update, no column
--- customers.stage, documents.cancels_document_id or type customer_stage, job_kind without monthly, document_kind without
--- invoice and credit_note, claim_jobs for the worker only, no settings monthly_last_run and tax_export_request, no
--- storage bucket exports of the tax export and no read right on it.
--- Every statement is guarded, so running the file twice changes nothing. Issued invoices are never deleted: while one is
--- stored the migration stops with a message instead.
-
 do $$
 declare
   v_invoices bigint;
@@ -32,8 +22,6 @@ alter table public.customers drop column if exists stage;
 drop type if exists public.customer_stage;
 delete from public.settings where key in ('monthly_last_run', 'tax_export_request');
 
--- PostgreSQL cannot drop a value from an enum, so the type is built anew without it. Triggers with a WHEN condition keep
--- the column type fixed, so they are taken off for the switch and put back unchanged.
 create or replace function pg_temp.drop_enum_values(p_type text, p_table regclass, p_column text, p_removed text[])
 returns void language plpgsql as $$
 declare
@@ -83,7 +71,6 @@ $$;
 revoke all on function public.claim_jobs(public.job_kind, integer) from public, anon, authenticated;
 grant execute on function public.claim_jobs(public.job_kind, integer) to service_role;
 
--- The tax export's bucket goes once it is empty; files in it are never deleted here.
 drop policy if exists authenticated_read_radar_buckets on storage.objects;
 create policy authenticated_read_radar_buckets on storage.objects for select to authenticated
   using (auth.role() = 'authenticated' and bucket_id in ('raw', 'reports', 'documents'));
@@ -96,7 +83,7 @@ begin
   end if;
   delete from storage.buckets where id = 'exports';
 exception
-  -- Supabase may refuse deleting buckets by SQL; the bucket then stays for the dashboard.
+
   when others then
     raise notice 'Die Ablage exports ließ sich nicht per SQL löschen (%); lösch sie im Supabase-Dashboard.', sqlerrm;
 end $$;

@@ -1,5 +1,3 @@
--- Invoice numbering and immutability. Context: § 14 UStG requires gap-free, unique numbers; issued invoices never change.
-
 create or replace function next_invoice_number(p_year integer) returns text
 language plpgsql as $$
 declare n integer;

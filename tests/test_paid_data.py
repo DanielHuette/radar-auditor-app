@@ -1,9 +1,3 @@
-"""Tests for the DataForSEO volumes, links and keyword data collector.
-
-Context: Unit tests with respx for every DataForSEO endpoint. | Input: Fixtures. |
-Output: Assertions.
-"""
-
 import json
 from datetime import date
 from typing import Any
@@ -28,7 +22,6 @@ TODAY = date(2026, 10, 16)
 
 @pytest.fixture
 def client(collector_settings: Settings, open_gate: SourceGate) -> paid_rankings.DataForSeoClient:
-    """Client with paid data switched on."""
     settings = collector_settings.model_copy(
         update={
             "dataforseo_login": "login@example.de",

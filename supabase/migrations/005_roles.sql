@@ -1,8 +1,3 @@
--- Roles: the administrator changes, everyone else who signs in only reads.
--- Context: the RadarAuditor app and the Agentic Marketing cockpit share this project; the scheduled
--- jobs and the worker use the service key and are not affected. | Input: none. |
--- Output: table app_admins, function is_admin(), read and write policies per table.
-
 create table if not exists public.app_admins (
   user_id uuid primary key references auth.users(id) on delete cascade,
   added_at timestamptz not null default now()
@@ -14,7 +9,6 @@ revoke all on public.app_admins from anon, authenticated;
 grant select on public.app_admins to authenticated;
 grant all on public.app_admins to service_role;
 
--- Security definer, so the check works inside every policy without granting more than this answer.
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public, pg_temp as $$
   select exists (select 1 from public.app_admins where user_id = auth.uid())
@@ -35,7 +29,6 @@ begin
   end loop;
 end $$;
 
--- Access data holds an encrypted WordPress password; readers do not see it at all.
 drop policy if exists authenticated_all on public.customer_access;
 drop policy if exists admin_all on public.customer_access;
 create policy admin_all on public.customer_access for all to authenticated

@@ -1,12 +1,3 @@
--- Field app: audits started from the phone, link to the CRM, optimisation drafts, daily source caps.
--- Context: runs after the CRM migrations (schema crm) in the same project; the worker uses the service
--- key and is not bound by row level security. | Input: migrations 001-005 and schema crm. |
--- Output: enum values, columns, tables optimization_changes and source_usage, functions
--- start_field_audit, start_optimization, decide_change, consume_source_quota, realtime publication.
--- Every statement is guarded, so running the file twice changes nothing.
--- New enum values cannot be used in the transaction that adds them, so constraints compare kind::text
--- and every function that names them is plpgsql (resolved at first call, not at creation).
-
 do $$
 begin
   if to_regclass('crm.customers') is null or to_regclass('crm.orders') is null
@@ -27,8 +18,6 @@ begin
 exception when duplicate_object then null;
 end $$;
 
--- Potential and uplift per check result -------------------------------------------------------------
-
 alter table public.check_results add column if not exists potential_points numeric;
 alter table public.check_results add column if not exists uplift_low numeric;
 alter table public.check_results add column if not exists uplift_high numeric;
@@ -40,13 +29,10 @@ alter table public.check_results drop constraint if exists check_results_uplift_
 alter table public.check_results add constraint check_results_uplift_range
   check (uplift_low is null or uplift_high is null or (uplift_low >= 0 and uplift_low <= uplift_high));
 
--- Link to the CRM ------------------------------------------------------------------------------------
-
 alter table public.customers add column if not exists crm_customer_id uuid
   references crm.customers(id) on delete set null;
 create index if not exists customers_crm_customer on public.customers (crm_customer_id);
 
--- Catalogue area ids a product covers; the quote proposes products whose areas have failed checks.
 alter table crm.products add column if not exists radar_areas text[] not null default '{}';
 
 alter table public.jobs add column if not exists order_id uuid references crm.orders(id) on delete cascade;
@@ -55,7 +41,6 @@ alter table public.jobs drop constraint if exists jobs_order_required;
 alter table public.jobs add constraint jobs_order_required
   check (kind::text not in ('optimize', 'apply') or order_id is not null);
 
--- Host of a website without scheme, "www.", port, path, query and fragment; the key to reuse a customer.
 create or replace function public.website_host(p_website text) returns text
 language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
   select nullif(
@@ -67,8 +52,6 @@ language sql immutable parallel safe set search_path = pg_catalog, pg_temp as $$
     '')
 $$;
 create index if not exists customers_website_host on public.customers (public.website_host(website));
-
--- Optimisation drafts ------------------------------------------------------------------------------
 
 create table if not exists public.optimization_changes (
   id uuid primary key default gen_random_uuid(),
@@ -86,7 +69,6 @@ create table if not exists public.optimization_changes (
 );
 create index if not exists optimization_changes_order on public.optimization_changes (order_id, status);
 
--- Daily usage per source; the day is the calendar day in Europe/Berlin.
 create table if not exists public.source_usage (
   day date not null,
   source text not null,
@@ -107,10 +89,6 @@ begin
     execute format('create policy admin_write on public.%I for all to authenticated using (public.is_admin()) with check (public.is_admin())', t);
   end loop;
 end $$;
-
--- Functions ----------------------------------------------------------------------------------------
--- Security invoker: the row level security of public and crm still applies; the explicit check gives
--- readers a clear message instead of a bare policy violation halfway through.
 
 create or replace function public.require_admin() returns void
 language plpgsql stable set search_path = public, pg_temp as $$
@@ -154,7 +132,6 @@ begin
     raise exception 'Wettbewerber müssen eine Liste sein.' using errcode = '22023';
   end if;
 
-  -- Serialises two starts for the same new website, which would otherwise both create a customer.
   perform pg_advisory_xact_lock(hashtext('field_audit:' || v_host));
 
   select * into v_customer from public.customers c
@@ -174,7 +151,7 @@ begin
 
   v_crm_customer := v_customer.crm_customer_id;
   if v_crm_customer is null then
-    -- Link an existing CRM customer only when name and city identify exactly one.
+
     select min(cc.id::text)::uuid into v_crm_customer from crm.customers cc
     where lower(btrim(cc.name)) = lower(v_customer.name) and lower(btrim(cc.city)) = lower(v_customer.city)
     having count(*) = 1;
@@ -285,7 +262,7 @@ begin
   end if;
 
   if p_approve then
-    -- One queued apply job per order picks up every approved draft of that order.
+
     perform pg_advisory_xact_lock(hashtext('apply:' || v_change.order_id::text));
     if not exists (
       select 1 from public.jobs j
@@ -304,8 +281,6 @@ begin
   return v_change;
 end $$;
 
--- Counts one use of a source and answers whether it was still within the daily cap; atomic, so
--- parallel jobs cannot overrun the cap.
 create or replace function public.consume_source_quota(p_source text, p_cap integer) returns boolean
 language plpgsql set search_path = public, pg_temp as $$
 declare
@@ -331,8 +306,6 @@ grant execute on function public.start_field_audit(text, text, text, text, text[
 grant execute on function public.start_optimization(uuid) to authenticated, service_role;
 grant execute on function public.decide_change(uuid, boolean) to authenticated, service_role;
 grant execute on function public.consume_source_quota(text, integer) to service_role;
-
--- Realtime: the app follows jobs, audits, documents and drafts live ----------------------------------
 
 do $$
 declare

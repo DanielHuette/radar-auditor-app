@@ -29,7 +29,7 @@ ANSWER = (
 def main() -> None:
     mode = os.environ.get("FAKE_CLAUDE_MODE", "ok")
     if sys.argv[1:3] == ["auth", "status"]:
-        print(json.dumps({"loggedIn": mode != "not_logged_in", "authMethod": "claude.ai"}))
+        print(json.dumps({"loggedIn": mode != "not_logged_in", "authMethod": "api_key"}))
         return
     Path(__file__).with_name("argv.json").write_text(json.dumps(sys.argv[1:]), encoding="utf-8")
     Path(__file__).with_name("claude_mds.txt").write_text(

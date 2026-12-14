@@ -1,12 +1,3 @@
-"""Draw the report charts with matplotlib in the RepoCity palette.
-
-Context: Static images embedded in the PDF; the app draws its own interactive charts. Figures are
-built without pyplot on the Agg canvas, so drawing keeps no global state between charts. Titles and
-labels come from the caller, who reads them from templates/report/labels.yaml.
-Input: Scores, rankings, competitor data.
-Output: PNG files.
-"""
-
 import logging
 import math
 import re
@@ -61,7 +52,6 @@ GRID_KEY_PATTERN = re.compile(r"r(\d+)c(\d+)")
 
 
 def score_colour(score: Decimal | float) -> str:
-    """Traffic-light colour of a 0-100 score: below 40 bad, below 70 warn, else ok."""
     if score < BAD_BELOW:
         return BAD
     if score < WARN_BELOW:
@@ -70,7 +60,6 @@ def score_colour(score: Decimal | float) -> str:
 
 
 def position_colour(position: int | None) -> str:
-    """Colour of a search position: 1-3 ok, 4-10 warn, worse or missing bad."""
     if position is None or position > GOOD_POSITION_MAX:
         return BAD
     if position > TOP_POSITION_MAX:
@@ -82,7 +71,6 @@ def position_colour(position: int | None) -> str:
 def _figure(
     height_inches: float, output: Path, width_inches: float = WIDTH_INCHES
 ) -> Iterator[Figure]:
-    """Yield a styled figure and save it as PNG when the block ends."""
     with mpl.rc_context(
         {
             "font.family": FONT_FAMILY,
@@ -107,7 +95,6 @@ def _figure(
 
 
 def _plain_axes(axes: Axes) -> None:
-    """Remove frame and ticks that carry no information."""
     axes.set_facecolor(NIGHT)
     for spine in axes.spines.values():
         spine.set_visible(False)
@@ -125,20 +112,6 @@ def area_traffic_lights(
     area_names: dict[str, str],
     title: str,
 ) -> Path:
-    """Horizontal bars per area coloured red, amber, green by score.
-
-    Args:
-        area_scores: Score 0-100 per area id, in display order.
-        output: PNG path.
-        area_names: German area name per area id; the id is shown where a name is missing.
-        title: Chart title.
-
-    Returns:
-        The output path.
-
-    Raises:
-        RenderError: If there are no scores or the file cannot be written.
-    """
     if not area_scores:
         raise RenderError("area traffic lights need at least one area score")
     labels = [area_names.get(area_id, area_id) for area_id in area_scores]
@@ -164,23 +137,6 @@ def area_traffic_lights(
 
 
 def competitor_comparison(values: dict[str, dict[str, float]], output: Path, *, title: str) -> Path:
-    """Grouped bars: customer against up to three competitors on reviews, rating, photos.
-
-    Each metric gets its own panel with its own scale, because review counts and star ratings
-    cannot share an axis.
-
-    Args:
-        values: Metric values per subject; the first subject is the customer and drawn in gold.
-            Only the first four subjects are drawn.
-        output: PNG path.
-        title: Chart title.
-
-    Returns:
-        The output path.
-
-    Raises:
-        RenderError: If no subject or no metric is given, or the file cannot be written.
-    """
     subjects = list(values)[:MAX_SUBJECTS]
     metrics = list(values[subjects[0]]) if subjects else []
     if not metrics:
@@ -218,10 +174,6 @@ def _grid_cell(key: str) -> tuple[int, int] | None:
 
 
 def _grid_order(points: dict[str, int | None]) -> list[int | None]:
-    """Positions row by row from north-west.
-
-    Keys "r{row}c{column}" (row 1 north) and "lat,lng" are sorted; other keys keep their order.
-    """
     cells = {key: _grid_cell(key) for key in points}
     if all(cell is not None for cell in cells.values()):
         return [points[key] for key in sorted(points, key=lambda key: cells[key] or (0, 0))]
@@ -238,20 +190,6 @@ def _grid_order(points: dict[str, int | None]) -> list[int | None]:
 
 
 def grid_map(points: dict[str, int | None], output: Path, *, title: str) -> Path:
-    """Grid of map positions around the location; None drawn as not visible.
-
-    Args:
-        points: Local pack position per grid point, keyed "r{row}c{column}" as the ranking
-            rows store them or "lat,lng"; other keys are drawn in the given order, row by row.
-        output: PNG path.
-        title: Chart title.
-
-    Returns:
-        The output path.
-
-    Raises:
-        RenderError: If the points do not form a square grid or the file cannot be written.
-    """
     side = math.isqrt(len(points))
     if side == 0 or side * side != len(points):
         raise RenderError(f"grid map needs a square number of points, got {len(points)}")
@@ -272,7 +210,6 @@ def grid_map(points: dict[str, int | None], output: Path, *, title: str) -> Path
 
 
 def _grid_cell_patch(axes: Axes, column: int, y: int, position: int | None) -> None:
-    """One square coloured by the position, labelled with it or with the missing mark."""
     axes.add_patch(
         Rectangle(
             (column + 0.06, y + 0.06),
@@ -296,19 +233,6 @@ def _grid_cell_patch(axes: Axes, column: int, y: int, position: int | None) -> N
 
 
 def score_trend(history: list[tuple[str, Decimal]], output: Path, *, title: str) -> Path:
-    """Total score over past audits.
-
-    Args:
-        history: Date label and total score per audit, oldest first.
-        output: PNG path.
-        title: Chart title.
-
-    Returns:
-        The output path.
-
-    Raises:
-        RenderError: If the history is empty or the file cannot be written.
-    """
     if not history:
         raise RenderError("score trend needs at least one audit")
     labels = [label for label, _ in history]
@@ -356,25 +280,6 @@ def ranking_table_image(
     title: str,
     legend: str,
 ) -> Path:
-    """Positions per keyword for customer and competitors as a compact table.
-
-    Each cell shows "organic / local pack" and is coloured by the better of the two. Grid
-    measurements are left out; they belong to the grid map.
-
-    Args:
-        rankings: Rankings of one audit.
-        output: PNG path.
-        keyword_phrases: Phrase per keyword id; rankings of other keywords are ignored.
-        subject_labels: Column heading per subject; "customer" is the first column.
-        title: Chart title.
-        legend: One line under the title explaining the cell format.
-
-    Returns:
-        The output path.
-
-    Raises:
-        RenderError: If no ranking matches a known keyword or the file cannot be written.
-    """
     rows = [r for r in rankings if r.grid_point is None and r.keyword_id in keyword_phrases]
     if not rows:
         raise RenderError("ranking table needs at least one ranking of a known keyword")
@@ -417,7 +322,6 @@ def _table_headings(
 def _table_row(
     axes: Axes, line: int, phrase: str, cells: list[tuple[float, Ranking | None]]
 ) -> None:
-    """One keyword line: separator, shortened phrase, one coloured cell per subject."""
     axes.axhline(line - 0.5, color=NIGHT_RAISED, linewidth=1)
     axes.text(
         0,

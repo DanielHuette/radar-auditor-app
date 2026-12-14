@@ -13,10 +13,8 @@ from radarauditor.errors import StorageError
 from radarauditor.feedback.events import Result
 from radarauditor.jobs import worker
 from radarauditor.jobs.notify import (
-    APP_URL,
     REASON_LIMIT,
     Notifier,
-    audit_link,
     score_words,
     shortened,
     verdict_text,
@@ -25,7 +23,6 @@ from radarauditor.jobs.notify import (
 SERVER = "https://ntfy.sh"
 TOPIC = "radar-test-topic-0123456789"
 TOPIC_URL = f"{SERVER}/{TOPIC}"
-LINK = f"{APP_URL}/auswertung/{AUDIT_ID}"
 SUBJECT = "Audit für Dachdeckerei Muster"
 AVAILABLE = WorkerCapabilities(
     chromium=False,
@@ -33,7 +30,6 @@ AVAILABLE = WorkerCapabilities(
     claude_logged_in=True,
     browser_profile=False,
     analysis_available=True,
-    mail_reading_available=True,
 )
 
 
@@ -46,10 +42,6 @@ def _only_request(route: respx.Route) -> httpx.Request:
     (call,) = route.calls
     request: httpx.Request = call.request
     return request
-
-
-def test_the_link_leads_to_the_evaluation_of_the_audit() -> None:
-    assert audit_link(AUDIT_ID) == LINK
 
 
 @pytest.mark.parametrize(
@@ -114,9 +106,7 @@ def test_the_words_of_a_verdict(
 
 
 @respx.mock
-def test_a_verdict_goes_to_the_phone_with_the_link_to_the_evaluation(
-    fake_repositories: MagicMock, ntfy_settings: Settings
-) -> None:
+def test_a_verdict_goes_to_the_phone(fake_repositories: MagicMock, ntfy_settings: Settings) -> None:
     route = respx.post(TOPIC_URL).mock(return_value=httpx.Response(200))
 
     Notifier(fake_repositories, ntfy_settings).audit_concluded(
@@ -125,9 +115,9 @@ def test_a_verdict_goes_to_the_phone_with_the_link_to_the_evaluation(
 
     request = _only_request(route)
     assert request.content.decode("utf-8") == (
-        f"{SUBJECT} fertig: vollständig, 61,5 von 100 Punkten.\n{LINK}"
+        f"{SUBJECT} fertig: vollständig, 61,5 von 100 Punkten."
     )
-    assert request.headers["X-Click"] == LINK
+    assert "X-Click" not in request.headers
     assert request.headers["X-Priority"] == "default"
 
 
@@ -152,9 +142,7 @@ def test_a_verdict_is_announced_even_when_the_audit_cannot_be_read(
 
     Notifier(fake_repositories, ntfy_settings).audit_concluded(AUDIT_ID, Result.FAILED, "Kein Netz")
 
-    assert (
-        _only_request(route).content.decode("utf-8") == f"Audit fehlgeschlagen: Kein Netz\n{LINK}"
-    )
+    assert _only_request(route).content.decode("utf-8") == "Audit fehlgeschlagen: Kein Netz"
 
 
 @respx.mock
@@ -167,7 +155,7 @@ def test_a_verdict_is_announced_even_when_the_customer_cannot_be_read(
     Notifier(fake_repositories, ntfy_settings).audit_concluded(AUDIT_ID, Result.MEASURED, None)
 
     assert _only_request(route).content.decode("utf-8") == (
-        f"Audit fertig: vollständig, 61,5 von 100 Punkten.\n{LINK}"
+        "Audit fertig: vollständig, 61,5 von 100 Punkten."
     )
 
 
@@ -201,8 +189,8 @@ async def test_a_collect_job_announces_the_start_of_the_audit_once(
     )
 
     request = _only_request(route)
-    assert request.content.decode("utf-8") == f"{SUBJECT} gestartet.\n{LINK}"
-    assert request.headers["X-Click"] == LINK
+    assert request.content.decode("utf-8") == f"{SUBJECT} gestartet."
+    assert "X-Click" not in request.headers
 
 
 @respx.mock

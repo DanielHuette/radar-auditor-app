@@ -16,7 +16,6 @@ AVAILABLE = WorkerCapabilities(
     claude_logged_in=True,
     browser_profile=False,
     analysis_available=True,
-    mail_reading_available=True,
 )
 
 
@@ -27,16 +26,12 @@ def no_document_requests(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def managed(settings: Settings) -> Settings:
-    return settings.model_copy(
-        update={"audit_manager_enabled": True, "cockpit_assistant_poll_seconds": 0}
-    )
+    return settings.model_copy(update={"audit_manager_enabled": True})
 
 
 @pytest.fixture
 def unmanaged(settings: Settings) -> Settings:
-    return settings.model_copy(
-        update={"audit_manager_enabled": False, "cockpit_assistant_poll_seconds": 0}
-    )
+    return settings.model_copy(update={"audit_manager_enabled": False})
 
 
 def _record_claims(fake_repositories: MagicMock, stop: asyncio.Event) -> list[JobKind]:

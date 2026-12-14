@@ -46,6 +46,7 @@ UNCONTROLLED_OUTCOMES = frozenset({CheckOutcome.SKIPPED, CheckOutcome.NOT_APPLIC
 PLANNED_REASONS = frozenset(
     {
         "no_access",
+        "no_business_hub",
         "needs_history",
         "ownership_not_verifiable",
         "not_verifiable_from_outside",
@@ -56,7 +57,7 @@ PLANNED_REASONS = frozenset(
         NOT_BUILT_REASON,
     }
 )
-PLANNED_CHECKS = frozenset({"m1", "m2", "p5", "p6", "b12", "j9"})
+PLANNED_CHECKS = frozenset({"m1", "m2", "m3", "p5", "p6", "b12", "j9"})
 JUDGED_OUTCOMES = (CheckOutcome.PASSED, CheckOutcome.PARTIAL, CheckOutcome.FAILED)
 KIND_INFO = "info"
 EVIDENCE_FORM = re.compile(r"^\s*([^:\n]+?)\s*:\s*(.+?)\s*$", re.DOTALL)

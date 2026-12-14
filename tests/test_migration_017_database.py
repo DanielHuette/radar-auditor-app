@@ -1,10 +1,3 @@
-"""Migration 017 (events after every measurement, audit status halted) against a real PostgreSQL.
-
-Context: The worker writes the events with the service key, the app reads them, nobody else may.
-Skipped when no PostgreSQL binaries are found (set RADAR_PG_BIN to their directory). |
-Input: supabase/migrations 001-017. | Output: Assertions.
-"""
-
 from collections.abc import Iterator
 from uuid import uuid4
 
@@ -60,7 +53,6 @@ def template(cluster: PostgresCluster) -> str:
 
 @pytest.fixture
 def database(cluster: PostgresCluster, template: str) -> Iterator[Database]:
-    """A fresh copy of the project after 017 with one customer and one audit."""
     database = cluster.create_database(f"test_{uuid4().hex}", template=template)
     database.run(
         "insert into public.customers (name, industry, city) "

@@ -1,0 +1,32 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Malerbetrieb Test</title>
+<style>
+body{font-family:sans-serif;margin:0}
+.blass{color:#bbb;background:#fff}
+a:focus,button:focus{outline:none}
+.breit{width:600px;background:#eee}
+.klein a{display:inline-block;width:14px;height:14px;font-size:10px;overflow:hidden}
+.held{background:url(held.png) center/cover;color:#fff;padding:40px;font-size:16px}
+.knapp{height:20px;overflow:hidden;width:200px}
+</style>
+<script>document.cookie="_ga=GA1.1.123; path=/";</script>
+</head><body>
+<header><nav><a href="/">Start</a> <a href="/kontakt.html">Kontakt</a> <a href="/blog/beitrag-1.html">Blog</a></nav></header>
+<div id="banner"><button>Alle akzeptieren</button><button onclick="document.getElementById('banner').remove()">Ablehnen</button></div>
+<main>
+<h1>Malerbetrieb Test</h1>
+<h4>Unsere Leistungen</h4>
+<p class="blass">Dieser Text ist zu blass.</p>
+<img src="held.png" width="200" height="100">
+<img src="held.png" width="200" height="100" alt="Bild1">
+<a href="/kontakt.html"><svg width="20" height="20"><circle cx="10" cy="10" r="8"/></svg></a>
+<div onclick="alert(1)" style="cursor:pointer">Angebot anfordern</div>
+<div class="breit">Ein sehr breiter Kasten, der auf schmalen Bildschirmen übersteht.</div>
+<div class="klein"><a href="/kontakt.html">1</a><a href="/impressum.html">2</a><a href="/datenschutz.html">3</a></div>
+<div class="held"><h2>Wir streichen alles</h2></div>
+<p class="knapp">Ein Satz der bei größeren Abständen abgeschnitten wird weil er sehr lang ist und umbricht.</p>
+<a href="/kontakt.html">hier</a> <a href="/impressum.html">mehr</a>
+<video src="film.mp4" width="200"></video>
+</main>
+<footer><a href="/impressum.html">Impressum</a> <a href="/datenschutz.html">Datenschutz</a></footer>
+</body></html>

@@ -74,6 +74,14 @@ checks:
   p5: {number: 60, stage: 4}
   p2: {number: 61, stage: 2}
   p6: {number: 62, stage: 4}
+  k8: {number: 63, stage: 1}
+  k9: {number: 64, stage: 1}
+  b23: {number: 65, stage: 3}
+  m3: {number: 66, stage: 4}
+  k10: {number: 67, stage: 1}
+  k11: {number: 68, stage: 1}
+  b24: {number: 69, stage: 3}
+  b25: {number: 70, stage: 3}
 measurements:
   crawler:
     label: Website lesen
@@ -129,8 +137,12 @@ measurements:
             gpt-4o-mini: {input: "0.15", output: "0.60"}
       google_ai:
         - {supplier: dataforseo, endpoint: "/v3/serp/google/ai_mode", key: DATAFORSEO_LOGIN, built: true}
+      gemini:
+        - {supplier: dataforseo, endpoint: "/v3/ai_optimization/gemini/llm_scraper", key: DATAFORSEO_LOGIN, built: true}
+      copilot:
+        - {supplier: dataforseo, endpoint: "/v3/serp/bing/organic (Copilot-Antwort ai_overview)", key: DATAFORSEO_LOGIN, built: true}
       claude:
-        - {supplier: claude_code, endpoint: "claude (Abo-Schlüssel)", key: CLAUDE_CODE_OAUTH_TOKEN, built: true}
+        - {supplier: claude_code, endpoint: "claude (Server-Schlüssel)", key: ANTHROPIC_API_KEY, built: true}
   paid:
     label: Linkdaten und Vergleichsdaten
     routes:

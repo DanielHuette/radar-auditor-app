@@ -1,6 +1,7 @@
 {% extends "_layout.html" %}
 {% set severity_names = {3: "hoch", 2: "mittel", 1: "gering"} %}
 {% set level_names = {"ok": "gut", "warn": "ausbaufähig", "bad": "kritisch"} %}
+{% set speed_names = {"ok": "gut", "warn": "verbessern", "bad": "schlecht"} %}
 {% block title %}Sichtbarkeitsbericht {{ report.customer_name }}{% endblock %}
 {% block kind %}Sichtbarkeitsbericht{% endblock %}
 {% block meta %}{{ report.customer_address }} · Stand {{ report.report_date|date }}{% endblock %}
@@ -41,6 +42,37 @@
   {% if report.unrated_areas %}<p>Ohne Punktwert blieben: {{ report.unrated_areas|join(', ') }}. Dort gab es keine gültig gemessene und kontrollierte Prüfung; der Grund steht unten bei „Was nicht gemessen wurde“.</p>{% endif %}
   {% if report.charts.areas %}<img class="chart" src="{{ report.charts.areas }}" alt="Punkte je Bereich">{% endif %}
 </section>
+
+{% if report.mobile_speed %}
+{% set speed = report.mobile_speed %}
+<section class="keep-together">
+  <h2>Ladezeit am Handy</h2>
+  <p>Wir haben {{ speed.url }} {{ speed.runs }}-mal mit PageSpeed Insights geladen, dem Messwerkzeug von Google, so wie ein Handy mit mobilem Internet. Gemessen ist die Zeit, bis der Hauptinhalt steht: bis das größte sichtbare Element oben auf der Seite, meist ein großes Bild oder die Überschrift, fertig angezeigt ist.</p>
+  <div class="speed-figure level-{{ speed.rated_level }}">{{ speed.rated_seconds|number(1) }} Sekunden <span>{{ speed_names[speed.rated_level] }}</span></div>
+  {% if speed.visitor_seconds is not none %}
+  <p>So lange warten echte Besucher am Handy höchstens, bis der Hauptinhalt steht: 3 von 4 Besuchen der letzten 28 Tage, gemessen von Google. Nach diesen Werten echter Besucher bewertet Google Ihre Seite.</p>
+  {% else %}
+  <p>So lange dauerte es in unserer Messung, bis der Hauptinhalt steht. Werte echter Besucher gibt es noch nicht, weil Google für diese Website zu wenige Besuche gesammelt hat.</p>
+  {% endif %}
+  {% if speed.visitor_level is not none and speed.visitor_level != speed.lab_level %}
+  <p>Unsere Messung und die echten Besucher kommen hier zu verschiedenen Einschätzungen. Die Messung ahmt ein Handy mit langsamem mobilem Netz nach; echte Besucher haben andere Geräte und oft ein anderes Netz. Maßgeblich für Google sind die echten Besucher; die Messung zeigt, wie es Besuchern mit langsamem Netz geht.</p>
+  {% endif %}
+  <table>
+    <thead><tr><th>Messung</th><th class="number">Wert</th><th>Einschätzung</th></tr></thead>
+    <tbody>
+      <tr><td>Zeit, bis der Hauptinhalt steht (mittlerer Wert aus {{ speed.runs }} Messungen)</td><td class="number">{{ speed.lab_seconds|number(1) }} s</td><td class="level level-{{ speed.lab_level }}">{{ speed_names[speed.lab_level] }}</td></tr>
+      <tr><td>Google-Leistungsbewertung fürs Handy: Googles Gesamtnote für das Laden am Handy, von 0 bis 100 (mittlerer Wert aus {{ speed.runs }} Messungen)</td><td class="number">{{ speed.performance }} von 100</td><td></td></tr>
+      {% if speed.visitor_seconds is not none %}
+      <tr><td>Echte Besucher am Handy in den letzten 28 Tagen, gemessen von Google ({% if speed.visitor_scope == "origin" %}ganze Website{% else %}diese Seite{% endif %}): Bei 3 von 4 Besuchen stand der Hauptinhalt spätestens nach</td><td class="number">{{ speed.visitor_seconds|number(1) }} s</td><td class="level level-{{ speed.visitor_level }}">{{ speed_names[speed.visitor_level] }}</td></tr>
+      {% else %}
+      <tr><td>Echte Besucher am Handy</td><td colspan="2">Google hat für diese Website zu wenige Besuche gesammelt, um Werte echter Besucher zu zeigen.</td></tr>
+      {% endif %}
+    </tbody>
+  </table>
+  <p>Googles Grenzwerte für die Zeit, bis der Hauptinhalt steht: gut bis {{ speed.good_seconds|number(1) }} Sekunden, verbessern bis {{ speed.poor_seconds|number(1) }} Sekunden, darüber schlecht.</p>
+  <p class="evidence">„53 % der Besuche am Handy werden abgebrochen, wenn eine Seite länger als 3 Sekunden lädt.“ – Google, The need for mobile speed, 08.09.2016.</p>
+</section>
+{% endif %}
 
 {% if report.assistants %}
 <section>
@@ -166,7 +198,7 @@
 {% endif %}
 
 <section>
-  <h2>Warum eine laufende Betreuung</h2>
+  <h2>Warum eine SEO-Betreuung</h2>
   {% if report.texts %}
   <p>{{ report.texts.subscription_reason }}</p>
   {% else %}
@@ -221,6 +253,7 @@
       <tr><td>Firewall</td><td>Ein Schutz vor automatischen Zugriffen, der manchmal auch Suchroboter und Messprogramme abweist.</td></tr>
       <tr><td>Copilot</td><td>Der KI-Assistent von Microsoft.</td></tr>
       <tr><td>IndexNow</td><td>Ein Verfahren, mit dem eine Website Suchmaschinen sofort meldet, dass sich eine Seite geändert hat.</td></tr>
+      <tr><td>PageSpeed Insights</td><td>Das kostenlose Messwerkzeug von Google, das misst, wie schnell eine Seite lädt, und das Laden mit 0 bis 100 Punkten bewertet.</td></tr>
       <tr><td>DataForSEO</td><td>Der Dienst, bei dem wir Suchergebnisse und Platzierungen abrufen.</td></tr>
       <tr><td>Token</td><td>Die Recheneinheit, nach der KI-Dienste Textmengen zählen; je mehr Text gelesen oder geschrieben wird, desto mehr Token.</td></tr>
       <tr><td>Google-Unternehmensprofil</td><td>Ihr kostenloser Eintrag in Google Maps und neben den Suchergebnissen, mit Adresse, Öffnungszeiten, Fotos und Bewertungen.</td></tr>

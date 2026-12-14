@@ -1,10 +1,3 @@
-"""Text checks of migration 011 (audits started with only the website address).
-
-Context: No database runs in the tests, so the migration is checked as text: signature, column,
-validation, grants and that every statement can run twice. | Input: supabase/migrations. |
-Output: Assertions.
-"""
-
 import re
 from pathlib import Path
 
@@ -27,7 +20,6 @@ def _without_comments(text: str) -> str:
 
 
 def test_signature_needs_only_the_website() -> None:
-    """Seven arguments; everything after the website has a default."""
     head = _function("start_field_audit").split(") returns uuid", 1)[0]
 
     assert (
@@ -43,7 +35,6 @@ def test_signature_needs_only_the_website() -> None:
 
 
 def test_old_function_is_dropped_and_grants_follow_the_new_one() -> None:
-    """The six-argument version goes; the new one keeps the grants of 006."""
     assert (
         "drop function if exists public.start_field_audit(text, text, text, text, text[], jsonb);"
         in SQL
@@ -62,7 +53,6 @@ def test_old_function_is_dropped_and_grants_follow_the_new_one() -> None:
 
 
 def test_audits_get_their_own_selection_of_checks() -> None:
-    """Column with an empty default, guarded, and a check constraint on the ids."""
     assert (
         "alter table public.audits add column if not exists disabled_checks text[] "
         "not null default '{}';" in SQL
@@ -72,7 +62,6 @@ def test_audits_get_their_own_selection_of_checks() -> None:
 
 
 def test_selection_is_validated_like_catalogue_ids() -> None:
-    """The function rejects anything but ids such as "a2"; the column constraint agrees."""
     body = _function("start_field_audit")
     assert "c.id is null or c.id !~ '^[a-n]\\d+$'" in body
     assert "Unbekannte Prüfung in der Auswahl" in body
@@ -87,12 +76,10 @@ def test_selection_is_validated_like_catalogue_ids() -> None:
 
 @pytest.mark.parametrize("check_id", ["a1", "f15", "n1", "m4"])
 def test_catalogue_ids_pass_the_validation(check_id: str) -> None:
-    """Ids of config/pruefkatalog.yaml, including the new area n, match the rule."""
     assert CHECK_ID.fullmatch(check_id)
 
 
 def test_missing_values_reuse_or_create_a_provisional_customer() -> None:
-    """Only the website is required; the host stands in for the name, city and industry stay ''."""
     body = _without_comments(_function("start_field_audit"))
 
     assert "'Name, Ort und Branche sind Pflicht.'" not in body
@@ -104,7 +91,6 @@ def test_missing_values_reuse_or_create_a_provisional_customer() -> None:
 
 
 def test_no_crm_customer_with_a_provisional_name_or_without_city() -> None:
-    """The CRM link waits until the worker identified name and city."""
     body = _function("link_crm_customer")
 
     assert "btrim(v_customer.city) = ''" in body
@@ -113,7 +99,6 @@ def test_no_crm_customer_with_a_provisional_name_or_without_city() -> None:
 
 
 def test_not_null_constraints_stay() -> None:
-    """Empty texts mark unknown values, so no column loses NOT NULL and no data changes type."""
     code = _without_comments(SQL).lower()
 
     assert "drop not null" not in code
@@ -122,7 +107,6 @@ def test_not_null_constraints_stay() -> None:
 
 
 def test_every_statement_is_guarded() -> None:
-    """Running the file twice changes nothing: every create, add and drop is guarded."""
     code = _without_comments(SQL).lower()
 
     assert not re.search(r"create function", code)
@@ -131,7 +115,6 @@ def test_every_statement_is_guarded() -> None:
 
 
 def test_a_correction_resets_the_wrongly_identified_location() -> None:
-    """A different given name or city clears address, phone, place and position of the location."""
     body = _without_comments(_function("start_field_audit"))
     correction = body.split("elsif v_corrected then", 1)[1].split("else", 1)[0]
 
@@ -149,7 +132,6 @@ def test_a_correction_resets_the_wrongly_identified_location() -> None:
 
 
 def test_a_corrected_city_moves_keywords_and_the_untouched_crm_customer() -> None:
-    """Keywords of the old city and an unchanged CRM customer follow the correction."""
     body = _without_comments(_function("start_field_audit"))
 
     assert "where k.customer_id = v_customer.id and btrim(k.city) = v_old_city" in body

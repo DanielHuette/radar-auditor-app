@@ -1,18 +1,3 @@
--- start_field_audit split into short parts, and check ids of any area in the per-audit selection.
--- Context: 011 put the whole start of a field audit into one function; this migration keeps its
--- signature, rights and behaviour and hands each step to a part of its own: selection, customer,
--- location, correction, keywords, competitors, audit with collect job. The selection and the column
--- rule accept ids of every area a-z, so a new catalogue area needs no migration.
--- | Input: migrations 001-011 (011 for start_field_audit, link_crm_customer, audits.disabled_checks;
--- 006 for website_host, require_admin, schema crm). | Output: functions normalize_field_audit_selection,
--- save_field_audit_customer, place_field_audit_location, move_field_audit_keywords,
--- follow_field_audit_correction, add_field_audit_keywords, add_field_audit_competitors,
--- queue_field_audit, start_field_audit built from them, and the column rule audits_disabled_checks_ids.
--- Every statement is guarded, so running the file twice changes nothing. Every part runs as the
--- caller (row level security applies) and checks the administrator itself, because it can be called
--- on its own as well.
-
--- Only catalogue ids such as "a2" or "o13"; null elements are rejected as well.
 alter table public.audits drop constraint if exists audits_disabled_checks_ids;
 alter table public.audits add constraint audits_disabled_checks_ids
   check (cardinality(disabled_checks) = 0
@@ -21,7 +6,6 @@ alter table public.audits add constraint audits_disabled_checks_ids
 comment on column public.audits.disabled_checks is
   'Check ids switched off for this audit; empty means every check runs.';
 
--- Answers the selection sorted and without duplicates; rejects the first id that is no catalogue id.
 create or replace function public.normalize_field_audit_selection(p_disabled_checks text[])
 returns text[]
 language plpgsql immutable security invoker set search_path = public, pg_temp as $$
@@ -41,9 +25,6 @@ begin
     (select array_agg(distinct c.id order by c.id) from unnest(p_disabled_checks) as c(id)), '{}');
 end $$;
 
--- Finds the customer of the website or creates one; given values (trimmed, '' when missing) override
--- stored ones. Answers the customer as stored now, its CRM link before this start, the name and city
--- before this start and whether the given values correct an identification.
 create or replace function public.save_field_audit_customer(
   p_website text, p_host text, p_name text, p_city text, p_industry text,
   out customer_id uuid, out crm_customer_id uuid, out city text,
@@ -54,15 +35,14 @@ declare
   v_customer public.customers;
 begin
   perform public.require_admin();
-  -- Serialises two starts for the same new website, which would otherwise both create a customer.
+
   perform pg_advisory_xact_lock(hashtext('field_audit:' || p_host));
   select * into v_customer from public.customers c
   where public.website_host(c.website) = p_host order by c.created_at limit 1;
 
   old_name := coalesce(btrim(v_customer.name), '');
   old_city := coalesce(btrim(v_customer.city), '');
-  -- A correction from the Auswertung: a given name or city replaces a different one that was already
-  -- identified (not the host placeholder or an empty city, which are a first fill).
+
   corrected := found and (
     (p_name <> '' and p_name <> old_name and lower(old_name) <> p_host)
     or (p_city <> '' and p_city <> old_city and old_city <> ''));
@@ -74,7 +54,7 @@ begin
     where c.id = v_customer.id
     returning c.* into v_customer;
   else
-    -- Without a name the host stands in until the worker identifies the business.
+
     insert into public.customers as c (name, website, industry, city)
     values (
       coalesce(nullif(p_name, ''), p_host),
@@ -88,8 +68,6 @@ begin
   city := v_customer.city;
 end $$;
 
--- Gives a new customer its location, resets a wrongly identified one on a correction, and otherwise
--- fills in a name or city that was still unknown. Name and city are the given values, trimmed.
 create or replace function public.place_field_audit_location(
   p_customer_id uuid,
   p_host text,
@@ -109,8 +87,7 @@ begin
     insert into public.locations (customer_id, name, street, postal_code, city, phone)
     values (p_customer_id, v_customer.name, '', '', v_customer.city, '');
   elsif p_corrected then
-    -- The wrongly identified location takes the corrected name and city and forgets the address,
-    -- phone, Google place and position of the wrong business, so the next run looks it up anew.
+
     update public.locations l set
       name = coalesce(nullif(p_name, ''), l.name),
       city = coalesce(nullif(p_city, ''), l.city),
@@ -131,8 +108,6 @@ begin
   end if;
 end $$;
 
--- Moves the customer's keywords of one city (compared trimmed) to another, unless the phrase exists
--- there already. Moving to an unknown city does nothing.
 create or replace function public.move_field_audit_keywords(
   p_customer_id uuid,
   p_from_city text,
@@ -151,9 +126,6 @@ begin
       where o.customer_id = k.customer_id and o.phrase = k.phrase and o.city = p_to_city);
 end $$;
 
--- After a correction: a corrected city takes the keywords of the old city along, and the CRM customer
--- created from the wrong identification follows where nobody changed it. p_crm_customer_id is the
--- link before this start; a CRM customer linked just now already carries the corrected values.
 create or replace function public.follow_field_audit_correction(
   p_customer_id uuid,
   p_crm_customer_id uuid,
@@ -181,8 +153,6 @@ begin
   where cc.id = p_crm_customer_id;
 end $$;
 
--- Adds the given phrases (trimmed, empty ones skipped) for the city; the first new one becomes the
--- primary keyword when the customer has none yet.
 create or replace function public.add_field_audit_keywords(
   p_customer_id uuid,
   p_city text,
@@ -206,8 +176,6 @@ begin
   end loop;
 end $$;
 
--- Adds the competitors of a JSON list of {name, website, google_place_id} that the customer does not
--- have yet (name compared without case); a website without scheme gets https.
 create or replace function public.add_field_audit_competitors(
   p_customer_id uuid,
   p_competitors jsonb
@@ -237,7 +205,6 @@ begin
   end loop;
 end $$;
 
--- Creates the remote audit with its selection and the collect job that starts it.
 create or replace function public.queue_field_audit(p_customer_id uuid, p_disabled_checks text[])
 returns uuid
 language plpgsql security invoker set search_path = public, pg_temp as $$
@@ -287,7 +254,7 @@ begin
     perform public.follow_field_audit_correction(
       v_saved.customer_id, v_saved.crm_customer_id, v_city, v_saved.old_name, v_saved.old_city);
   end if;
-  -- Keywords stored while the city was unknown get it as soon as it is known.
+
   perform public.move_field_audit_keywords(v_saved.customer_id, '', v_saved.city);
   perform public.add_field_audit_keywords(v_saved.customer_id, v_saved.city, p_keywords);
   perform public.add_field_audit_competitors(v_saved.customer_id, p_competitors);

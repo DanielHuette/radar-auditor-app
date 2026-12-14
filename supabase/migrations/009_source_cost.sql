@@ -1,12 +1,3 @@
--- Spend per paid source: what each DataForSEO request cost, and the month's total for its cost cap.
--- Context: DataForSEO is on by default with a monthly cost cap in the app settings
--- (sources.dataforseo.monthly_cost_cap_eur); the worker adds the cost of every request and stops at
--- the cap, after which the affected checks are not measurable with reason "Monatslimit erreicht".
--- | Input: migrations 001-007 (table source_usage from 006). | Output: column source_usage.cost,
--- functions add_source_cost and source_month_cost (service role only).
--- Months and days are calendar months and days in Europe/Berlin, like consume_source_quota.
--- Every statement is guarded, so running the file twice changes nothing.
-
 alter table public.source_usage add column if not exists cost numeric not null default 0;
 
 do $$
@@ -17,7 +8,6 @@ end $$;
 
 comment on column public.source_usage.cost is 'Cost in euros of the requests of this day and source.';
 
--- Spend of a source in the current calendar month.
 create or replace function public.source_month_cost(p_source text) returns numeric
 language sql stable set search_path = public, pg_temp as $$
   select coalesce(sum(cost), 0)
@@ -26,8 +16,6 @@ language sql stable set search_path = public, pg_temp as $$
     and day >= date_trunc('month', now() at time zone 'Europe/Berlin')::date;
 $$;
 
--- Adds the cost of one request to today's row of the source in one statement, so parallel jobs
--- cannot lose an addition, and answers the month's spend after it.
 create or replace function public.add_source_cost(p_source text, p_cost numeric) returns numeric
 language plpgsql set search_path = public, pg_temp as $$
 declare

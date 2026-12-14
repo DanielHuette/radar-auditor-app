@@ -7,7 +7,7 @@ import pytest
 import respx
 from pydantic import SecretStr
 
-from radarauditor.collectors import chatgpt_scraper, dataforseo_maps, paid_rankings
+from radarauditor.collectors import dataforseo_maps, llm_scraper, paid_rankings
 from radarauditor.collectors.dataforseo_maps import MapsQuery
 from radarauditor.collectors.quota import SourceGate
 from radarauditor.config import Settings
@@ -183,12 +183,12 @@ async def test_ask_chatgpt_reads_the_answer_and_its_sources(
     client: paid_rankings.DataForSeoClient,
 ) -> None:
     post = _serve(
-        chatgpt_scraper.SCRAPER_TASKS,
+        llm_scraper.CHATGPT_TASKS,
         paid_rankings.TASK_GET_ADVANCED,
         {"g": httpx.Response(200, json=_sample("gpt"))},
     )
 
-    batch = await chatgpt_scraper.ask_chatgpt(client, ["Wer ist Albert Einstein?"])
+    batch = await llm_scraper.ask_chatgpt(client, ["Wer ist Albert Einstein?"])
 
     assert batch.failed == {}
     answer = batch.answers[0]
@@ -203,3 +203,48 @@ async def test_ask_chatgpt_reads_the_answer_and_its_sources(
         "force_web_search": True,
         "priority": 2,
     }
+
+
+@respx.mock
+async def test_ask_gemini_reads_the_answer_and_its_sources_without_forcing_web_search(
+    client: paid_rankings.DataForSeoClient,
+) -> None:
+    post = _serve(
+        llm_scraper.GEMINI_TASKS,
+        paid_rankings.TASK_GET_ADVANCED,
+        {"g": httpx.Response(200, json=_sample("gemini"))},
+    )
+
+    batch = await llm_scraper.ask_gemini(client, ["Welchen Dachdecker in Münster empfiehlst du?"])
+
+    assert batch.failed == {}
+    answer = batch.answers[0]
+    assert answer.text.startswith("## Dachdecker in Münster")
+    assert answer.citations == [
+        "https://dachdecker-muster.de/",
+        "https://www.gelbeseiten.de/dachdecker/muenster",
+    ]
+    task = json.loads(post.calls[0].request.content)[0]
+    assert task == {
+        "keyword": "Welchen Dachdecker in Münster empfiehlst du?",
+        "location_code": 2276,
+        "language_code": "de",
+        "priority": 2,
+    }
+
+
+@respx.mock
+async def test_ask_gemini_names_gemini_when_the_answer_is_empty(
+    client: paid_rankings.DataForSeoClient,
+) -> None:
+    empty = _sample("gemini")
+    empty["tasks"][0]["result"][0]["markdown"] = ""
+    _serve(
+        llm_scraper.GEMINI_TASKS,
+        paid_rankings.TASK_GET_ADVANCED,
+        {"g": httpx.Response(200, json=empty)},
+    )
+
+    batch = await llm_scraper.ask_gemini(client, ["Frage"])
+
+    assert batch.failed == {0: "Gemini gave no answer through DataForSEO"}

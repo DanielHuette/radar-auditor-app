@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Bewertungskarte {{ card.customer_name }}</title>
+<style>
+@page { size: A4; margin: 0; }
+body { margin: 0; font-family: "DejaVu Sans", sans-serif; color: #1d1d1f; }
+.sheet { display: flex; flex-wrap: wrap; width: 210mm; height: 297mm; }
+.card { box-sizing: border-box; width: 105mm; height: 148.5mm; padding: 12mm 10mm; border: 0.2mm dashed #b8b8b8;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.name { font-size: 13pt; font-weight: bold; margin-bottom: 6mm; }
+.headline { font-size: 17pt; font-weight: bold; margin: 0 0 3mm; }
+.text { font-size: 10.5pt; line-height: 1.4; margin: 0 0 6mm; }
+.qr svg { width: 45mm; height: 45mm; }
+.hint { font-size: 9pt; color: #555; margin-top: 4mm; }
+</style>
+</head>
+<body>
+<div class="sheet">
+{% for _ in range(card.cards) %}
+  <div class="card">
+    <div class="name">{{ card.customer_name }}</div>
+    <p class="headline">Waren Sie zufrieden?</p>
+    <p class="text">Wir freuen uns über Ihre Bewertung bei Google. Sie hilft anderen, uns zu finden.</p>
+    <div class="qr">{{ card.qr_svg|safe }}</div>
+    <div class="hint">Code mit der Handykamera scannen</div>
+  </div>
+{% endfor %}
+</div>
+</body>
+</html>

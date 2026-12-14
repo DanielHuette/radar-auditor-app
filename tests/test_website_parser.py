@@ -3,7 +3,7 @@ import pytest
 import respx
 from pydantic import HttpUrl
 
-from radarauditor.collectors import website
+from radarauditor.collectors import crawl_extras, website
 from radarauditor.collectors.snapshot import PageSnapshot
 from radarauditor.errors import CollectionError, TransientCollectionError
 
@@ -379,6 +379,14 @@ SERVICES_HTML = """<html><head><title>Leistungen</title>
 <h1>Leistungen</h1><img src="/gross.jpg" alt="gross"><a href="/">Start</a>
 <a href="/kontakt">Kontakt</a></body></html>"""
 
+LLMS_TXT = """# Beispiel Bedachungen GmbH
+
+> Dachdecker in Münster.
+
+- [Leistungen](https://www.example.de/leistungen)
+- [Kontakt](https://www.example.de/kontakt)
+"""
+
 IMPRINT_HTML = """<html><head><title>Impressum</title></head><body><h1>Impressum</h1>
 <p>Beispiel Bedachungen GmbH</p><p>Telefon: 0251 765432</p></body></html>"""
 
@@ -390,6 +398,9 @@ def _mock_site(router: respx.MockRouter) -> None:
     )
     router.get("https://www.example.de/sitemap.xml").mock(return_value=httpx.Response(404))
     router.get("https://www.example.de/sitemap_index.xml").mock(return_value=httpx.Response(404))
+    router.get("https://www.example.de/llms.txt").mock(
+        return_value=httpx.Response(200, text=LLMS_TXT, headers={"content-type": "text/plain"})
+    )
     router.get("https://www.example.de/leistungen").mock(
         return_value=httpx.Response(200, html=SERVICES_HTML)
     )
@@ -524,3 +535,17 @@ async def test_a_robots_txt_that_is_not_served_has_no_text_but_keeps_its_status(
         router.get(ROBOTS_URL).mock(return_value=httpx.Response(status, content=b"Disallow: /"))
         async with httpx.AsyncClient() as client:
             assert await website._fetch_robots(client, ROBOTS_URL) == (None, status)
+
+
+def test_llms_txt_with_title_and_links_is_read_as_a_wayfinder() -> None:
+    found = crawl_extras.read_llms_txt(200, "text/plain; charset=utf-8", LLMS_TXT)
+    assert (found.is_text, found.has_title, found.links) == (True, True, 2)
+
+
+def test_an_html_page_at_the_llms_address_is_no_wayfinder() -> None:
+    found = crawl_extras.read_llms_txt(200, "text/html", "<html><body>Start</body></html>")
+    assert (found.is_text, found.has_title, found.links) == (False, False, 0)
+
+
+def test_a_missing_llms_txt_keeps_its_status() -> None:
+    assert crawl_extras.read_llms_txt(404, "text/html", "").status == 404

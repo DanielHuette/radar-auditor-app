@@ -1,12 +1,3 @@
-"""Migrations 011, 012 and 014 against a real PostgreSQL.
-
-Context: Text checks cannot prove behaviour, so the migrations run in a throwaway cluster with a
-Supabase stand-in. Every start_field_audit test runs once on 001-011 and once on 001-012; the
-removal of billing (014) runs on top of everything before it, including 013 once it exists. Skipped
-when no PostgreSQL binaries are found (set RADAR_PG_BIN to their directory). |
-Input: supabase/migrations. | Output: Assertions.
-"""
-
 import json
 from collections.abc import Iterator
 from uuid import uuid4
@@ -63,7 +54,6 @@ def cluster(tmp_path_factory: pytest.TempPathFactory) -> Iterator[PostgresCluste
 
 @pytest.fixture(scope="module")
 def templates(cluster: PostgresCluster) -> dict[str, str]:
-    """Databases through 011 and through 012, copied for every test."""
     build_project(cluster.create_database(TEMPLATES["011"]), migrations_through("011"))
     through_012 = cluster.create_database(TEMPLATES["012"], template=TEMPLATES["011"])
     through_012.run_file(migration("012"))
@@ -85,7 +75,6 @@ def _copy(cluster: PostgresCluster, template: str) -> Iterator[Database]:
 def database(
     request: pytest.FixtureRequest, cluster: PostgresCluster, templates: dict[str, str]
 ) -> Iterator[Database]:
-    """A fresh copy of the project after 011 and after 012."""
     yield from _copy(cluster, templates[request.param])
 
 
@@ -105,7 +94,6 @@ def database_014(cluster: PostgresCluster, templates: dict[str, str]) -> Iterato
 
 
 def _start(database: Database, website: str, **arguments: str) -> str:
-    """Start an audit as the administrator; arguments are SQL expressions of named parameters."""
     names = "".join(f", {name} => {expression}" for name, expression in arguments.items())
     audit: str = database.value(
         f"select public.start_field_audit(:'website'{names})", ADMIN, website=website

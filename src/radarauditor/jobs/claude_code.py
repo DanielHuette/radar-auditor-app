@@ -8,6 +8,7 @@ import tempfile
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
+from decimal import Decimal
 from pathlib import Path
 
 from radarauditor.config import Settings
@@ -15,7 +16,7 @@ from radarauditor.errors import ClaudeCodeError, ClaudeCodeFailure
 
 logger = logging.getLogger(__name__)
 
-UsageSink = Callable[[int, int], None]
+UsageSink = Callable[[int, int, Decimal], None]
 USAGE_INPUT_FIELDS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
 USAGE_OUTPUT_FIELDS = ("output_tokens",)
 _usage_sink: ContextVar[UsageSink | None] = ContextVar("claude_usage_sink", default=None)
@@ -41,7 +42,17 @@ def _report_usage(result: Mapping[str, object]) -> None:
     if sink is None:
         return
     usage = result.get("usage")
-    sink(_tokens(usage, USAGE_INPUT_FIELDS), _tokens(usage, USAGE_OUTPUT_FIELDS))
+    sink(
+        _tokens(usage, USAGE_INPUT_FIELDS),
+        _tokens(usage, USAGE_OUTPUT_FIELDS),
+        _cost_usd(result.get("total_cost_usd")),
+    )
+
+
+def _cost_usd(value: object) -> Decimal:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return Decimal(0)
+    return Decimal(str(value))
 
 
 PROMPT_TEMPLATE = "/auswerten {folder}"
@@ -63,15 +74,15 @@ LOGIN_PROBLEM = re.compile(
     r"not logged in|/login|invalid api key|authentication|oauth token", re.IGNORECASE
 )
 USAGE_LIMIT = re.compile(
-    r"usage limit|hit your (?:\w+ )?limit|usage credits are required", re.IGNORECASE
+    r"credit balance|usage limit|hit your (?:\w+ )?limit|usage credits are required", re.IGNORECASE
 )
 PING_PROMPT = "Antworte nur mit OK."
 PING_MODEL = "haiku"
 PING_TIMEOUT_SECONDS = 60
 FAILURE_REASONS = {
     ClaudeCodeFailure.NOT_INSTALLED: "Claude Code ist nicht installiert",
-    ClaudeCodeFailure.NOT_LOGGED_IN: "Claude Code ist nicht angemeldet",
-    ClaudeCodeFailure.USAGE_LIMIT: "Das Kontingent des Claude-Abos ist aufgebraucht",
+    ClaudeCodeFailure.NOT_LOGGED_IN: "Claude Code ist nicht mit dem Server-Schlüssel angemeldet",
+    ClaudeCodeFailure.USAGE_LIMIT: "Das Console-Guthaben von Anthropic ist aufgebraucht",
     ClaudeCodeFailure.TIMEOUT: "Claude Code hat nicht rechtzeitig geantwortet",
     ClaudeCodeFailure.FAILED: "Claude Code hat mit einem Fehler geantwortet",
 }

@@ -5,11 +5,12 @@ from uuid import UUID
 
 from radarauditor.collectors import (
     ads,
-    chatgpt_scraper,
+    bing_copilot,
     dataforseo_maps,
     estimate,
     google_ai_mode,
     listings,
+    llm_scraper,
     paid_data,
     paid_rankings,
 )
@@ -48,7 +49,12 @@ STEP_SERVICES: dict[str, tuple[str, ...]] = {
     "images": ("google_images",),
     "social": ("instagram", "facebook", "linkedin", "x", "google_search"),
     "listings": (listings.APPLE_SERVICE, listings.BING_SERVICE, listings.SEARCH_SERVICE),
-    "assistants": (google_ai_mode.POST_PATH, estimate.task_post(chatgpt_scraper.SCRAPER_TASKS)),
+    "assistants": (
+        google_ai_mode.POST_PATH,
+        bing_copilot.POST_PATH,
+        estimate.task_post(llm_scraper.CHATGPT_TASKS),
+        estimate.task_post(llm_scraper.GEMINI_TASKS),
+    ),
     "paid": (
         paid_rankings.VOLUME_PATH,
         paid_data.SUMMARY_PATH,

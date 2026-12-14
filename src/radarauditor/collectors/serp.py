@@ -1,12 +1,3 @@
-"""Run real Google and Bing searches in the shared browser and read positions and the local pack.
-
-Context: Free ranking source; runs in the server browser with human pacing. When Google blocks the
-browser, the phrases not yet searched are handed back as deferred instead of failing, so a
-serp_retry job can run them later. Replaced by the paid provider when enabled.
-Input: The shared BrowserService and phrases.
-Output: SearchBatch per engine and vertical: parsed SerpResults plus the deferred phrases.
-"""
-
 import base64
 import binascii
 import logging
@@ -62,57 +53,24 @@ Parser = Callable[[str, str], SerpResult]
 
 @dataclass(frozen=True)
 class SearchBatch:
-    """Results of the phrases that were searched and the phrases left for a later attempt.
-
-    deferred keeps input order and starts with the phrase whose page failed; reason says why.
-    """
-
     results: list[SerpResult]
     deferred: list[str]
     reason: str | None = None
 
 
 def deferral_note(count: int, reason: str | None) -> str:
-    """Return the warning that marks deferred Google searches; a retry replaces it."""
     return f"{count} {DEFERRAL_NOTE}: {reason or 'unknown reason'}"
 
 
 async def search_all(browser: BrowserService, phrases: list[str]) -> SearchBatch:
-    """Run every phrase on google.de (hl=de, gl=de) with human pauses and parse each result page.
-
-    Args:
-        browser: Shared browser of the job.
-        phrases: Search phrases including the city, for example "Dachdecker Münster".
-
-    Returns:
-        Parsed results in input order; once Google blocks or a page fails, the rest is deferred.
-    """
     return await _run_searches(browser, phrases, GOOGLE_SEARCH_URL, parse_result_page)
 
 
 async def search_bing(browser: BrowserService, phrases: list[str]) -> SearchBatch:
-    """Run every phrase on Bing and read the organic results only.
-
-    Args:
-        browser: Shared browser of the job.
-        phrases: Search phrases including the city.
-
-    Returns:
-        Results with engine "bing" in input order; once a page fails, the rest is deferred.
-    """
     return await _run_searches(browser, phrases, BING_SEARCH_URL, parse_bing_page)
 
 
 async def search_images(browser: BrowserService, phrases: list[str]) -> SearchBatch:
-    """Run every phrase on Google Images and record the source hosts of the first results.
-
-    Args:
-        browser: Shared browser of the job.
-        phrases: Search phrases including the city.
-
-    Returns:
-        Results with vertical "images" in input order; once Google blocks, the rest is deferred.
-    """
     return await _run_searches(browser, phrases, GOOGLE_IMAGES_URL, parse_image_page)
 
 
@@ -146,24 +104,6 @@ def _deferred(results: list[SerpResult], phrases: list[str], reason: str) -> Sea
 
 
 def parse_result_page(html: str, phrase: str) -> SerpResult:
-    """Extract organic results, local pack, AI overview, questions, ads and knowledge panel.
-
-    Organic positions count distinct domains (without "www.") in page order, so several links of
-    one website occupy one position. Ads are the advertiser domains of blocks labelled
-    "Gesponsert" or "Anzeige"; the knowledge panel is a right-hand block with a heading or an
-    element marked data-attrid="title".
-
-    Args:
-        html: Source of a Google result page.
-        phrase: The phrase that was searched.
-
-    Returns:
-        The parsed result with measured_at set to now (UTC).
-
-    Raises:
-        SearchBlockedError: If the page is a captcha.
-        TransientCollectionError: If a consent dialog was not dismissed.
-    """
     soup = _google_soup(html)
     ai_block = _block_for_heading(soup, AI_OVERVIEW_LABELS, _has_extra_text)
     return SerpResult(
@@ -180,22 +120,6 @@ def parse_result_page(html: str, phrase: str) -> SerpResult:
 
 
 def parse_image_page(html: str, phrase: str) -> SerpResult:
-    """Extract the source domains of the first IMAGE_RESULT_LIMIT results of Google Images.
-
-    A result's source is its data-lpage attribute or, failing that, a link to a page outside
-    Google. Domains are listed once, in the order of their first result.
-
-    Args:
-        html: Source of a Google Images result page.
-        phrase: The phrase that was searched.
-
-    Returns:
-        The parsed result with vertical "images" and the source domains as organic entries.
-
-    Raises:
-        SearchBlockedError: If the page is a captcha.
-        TransientCollectionError: If a consent dialog was not dismissed.
-    """
     soup = _google_soup(html)
     return SerpResult(
         phrase=phrase,
@@ -298,18 +222,6 @@ def _has_knowledge_panel(soup: BeautifulSoup) -> bool:
 
 
 def parse_bing_page(html: str, phrase: str) -> SerpResult:
-    """Extract the organic results of a Bing result page.
-
-    Args:
-        html: Source of a Bing result page.
-        phrase: The phrase that was searched.
-
-    Returns:
-        The parsed result with engine "bing" and empty Google-only features.
-
-    Raises:
-        SearchBlockedError: If the page is a captcha.
-    """
     if is_blocked_page("", html):
         raise SearchBlockedError("Bing answered with a captcha page")
     soup = BeautifulSoup(html, "lxml")
@@ -446,14 +358,6 @@ def _ai_mentions(block: Tag) -> list[str]:
 
 
 def ai_overview_names(text: str) -> list[str]:
-    """Return business-like names (capitalised multi-word phrases) found in a text.
-
-    Args:
-        text: Text of an AI overview.
-
-    Returns:
-        Up to MAX_AI_MENTIONS distinct names in order of appearance.
-    """
     return _unique_names(_capitalised_phrases(collapse_whitespace(text)))
 
 

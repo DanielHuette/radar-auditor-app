@@ -101,6 +101,11 @@ class AuditKind(StrEnum):
     WITH_ACCESS = "with_access"
 
 
+class AuditType(StrEnum):
+    VISIBILITY = "visibility"
+    QUALITY = "quality"
+
+
 class AuditPurpose(StrEnum):
     SALES = "sales"
     MONTHLY = "monthly"
@@ -131,6 +136,7 @@ class Audit(BaseModel):
     report_path: str | None
     disabled_checks: list[str] = Field(default_factory=list)
     purpose: AuditPurpose = AuditPurpose.SALES
+    audit_type: AuditType = AuditType.VISIBILITY
 
 
 class CheckOutcome(StrEnum):
@@ -253,6 +259,8 @@ class DocumentKind(StrEnum):
     PROOF_OF_SERVICE = "proof_of_service"
     AUDIT_QUOTE = "audit_quote"
     REVIEW_REPLIES = "review_replies"
+    REVIEW_CARD = "review_card"
+    DIRECTORY_ENTRIES = "directory_entries"
 
 
 class Document(BaseModel):

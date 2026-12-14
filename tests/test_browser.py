@@ -1,9 +1,3 @@
-"""Tests for the shared hardened browser service.
-
-Context: Unit tests on a fake browser context; no Chromium, no network. | Input: Fixtures. |
-Output: Assertions.
-"""
-
 import random
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -31,7 +25,6 @@ CONSENT_URL = "https://consent.google.com/ml?continue=https://www.google.de/sear
 
 
 async def test_browser_starts_only_with_the_first_page(fake_browser: BrowserFactory) -> None:
-    """Entering the service opens nothing; the first page starts the context, leaving closes it."""
     fake = fake_browser([RESULTS_HTML])
 
     async with fake.service as service:
@@ -50,7 +43,6 @@ async def test_browser_starts_only_with_the_first_page(fake_browser: BrowserFact
 async def test_page_hides_webdriver_and_sends_a_regular_chrome_identity(
     fake_browser: BrowserFactory,
 ) -> None:
-    """The init script hides automation; the headless marker never reaches a website."""
     fake = fake_browser([])
 
     async with fake.service as service:
@@ -68,7 +60,6 @@ async def test_page_hides_webdriver_and_sends_a_regular_chrome_identity(
 
 
 async def test_page_of_a_visible_browser_keeps_its_identity(fake_browser: BrowserFactory) -> None:
-    """A user agent without the headless marker needs no override."""
     fake = fake_browser([], user_agent=HEADLESS_USER_AGENT.replace("HeadlessChrome", "Chrome"))
 
     async with fake.service as service, service.page():
@@ -78,7 +69,6 @@ async def test_page_of_a_visible_browser_keeps_its_identity(fake_browser: Browse
 
 
 async def test_page_reports_the_requested_position_only(fake_browser: BrowserFactory) -> None:
-    """A geolocation is granted and set for its page; the next page reports none."""
     fake = fake_browser([])
 
     async with fake.service as service:
@@ -95,7 +85,6 @@ async def test_page_reports_the_requested_position_only(fake_browser: BrowserFac
 
 
 async def test_open_rejects_consent_on_the_consent_page(fake_browser: BrowserFactory) -> None:
-    """The redirect to consent.google.com is answered with "Alle ablehnen"."""
     fake = fake_browser(
         [FakeDocument(CONSENT_HTML, url=CONSENT_URL), FakeDocument(RESULTS_HTML, url=SEARCH_URL)]
     )
@@ -111,7 +100,6 @@ async def test_open_rejects_consent_on_the_consent_page(fake_browser: BrowserFac
 async def test_open_reloads_the_search_when_consent_stays_on_its_host(
     fake_browser: BrowserFactory,
 ) -> None:
-    """When answering consent does not lead back, the search is opened again."""
     fake = fake_browser(
         [
             FakeDocument(CONSENT_HTML, url=CONSENT_URL),
@@ -128,7 +116,6 @@ async def test_open_reloads_the_search_when_consent_stays_on_its_host(
 
 
 async def test_open_accepts_an_overlay_without_reject_button(fake_browser: BrowserFactory) -> None:
-    """An in-page dialog that only offers accepting is accepted."""
     fake = fake_browser([ACCEPT_ONLY_HTML, RESULTS_HTML])
 
     async with fake.service as service, service.page() as page:
@@ -139,7 +126,6 @@ async def test_open_accepts_an_overlay_without_reject_button(fake_browser: Brows
 
 
 async def test_open_returns_pages_without_dialog_unchanged(fake_browser: BrowserFactory) -> None:
-    """A result page is returned as it is, without clicks."""
     fake = fake_browser([RESULTS_HTML])
 
     async with fake.service as service, service.page() as page:
@@ -160,7 +146,6 @@ async def test_open_returns_pages_without_dialog_unchanged(fake_browser: Browser
 async def test_open_raises_search_blocked_on_bot_checks(
     fake_browser: BrowserFactory, document: FakeDocument
 ) -> None:
-    """Sorry page, captcha markup and HTTP 429 raise SearchBlockedError."""
     fake = fake_browser([document])
 
     async with fake.service as service, service.page() as page:
@@ -172,7 +157,6 @@ async def test_open_raises_search_blocked_on_bot_checks(
 
 
 async def test_open_detects_a_block_behind_the_consent_dialog(fake_browser: BrowserFactory) -> None:
-    """A captcha shown after the consent answer is still detected."""
     fake = fake_browser([FakeDocument(CONSENT_HTML), FakeDocument(CAPTCHA_PAGE, url=SEARCH_URL)])
 
     async with fake.service as service, service.page() as page:
@@ -181,7 +165,6 @@ async def test_open_detects_a_block_behind_the_consent_dialog(fake_browser: Brow
 
 
 async def test_pacing_waits_with_jitter(fake_browser: BrowserFactory) -> None:
-    """pause, linger and typing wait base plus a share of the jitter; linger scrolls."""
     fake = fake_browser([])
     pacing = fake.service.pacing
 
@@ -205,7 +188,6 @@ async def test_pacing_waits_with_jitter(fake_browser: BrowserFactory) -> None:
 
 
 def test_pacing_jitter_stays_in_range() -> None:
-    """Jittered draws from [base, base + jitter]."""
     pacing = Pacing(rng=random.Random(1))
 
     draws = [pacing.jittered(2.0, 3.0) for _ in range(200)]
@@ -223,7 +205,6 @@ async def test_persistent_chromium_launches_a_german_profile(
     channel_argument: tuple[str, ...],
     channel: str,
 ) -> None:
-    """The browser opens the profile with German locale, Berlin time and no automation flag."""
     launched: dict[str, Any] = {}
 
     class Context:
@@ -264,7 +245,6 @@ async def test_persistent_chromium_launches_a_german_profile(
 def test_browser_service_opens_the_browser_of_its_channel(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Without a context factory the service opens the channel it was given, Chromium by default."""
     opened: list[tuple[Path, bool, str]] = []
 
     def record(profile_dir: Path, headless: bool, channel: str = "chromium") -> object:
@@ -280,7 +260,6 @@ def test_browser_service_opens_the_browser_of_its_channel(
 
 
 def test_user_agent_override_carries_client_hints() -> None:
-    """The override names the same Chromium version in the string and in the client hints."""
     agent = browser.realistic_user_agent(HEADLESS_USER_AGENT)
 
     override = browser.user_agent_override(agent)
@@ -295,30 +274,25 @@ def test_user_agent_override_carries_client_hints() -> None:
 
 
 def test_find_consent_choice_prefers_reject() -> None:
-    """Rejecting wins over accepting, in German and in English."""
     assert browser.find_consent_choice(CONSENT_HTML) == "Alle ablehnen"
     assert browser.find_consent_choice(ENGLISH_CONSENT_HTML) == "Reject all"
 
 
 def test_find_consent_choice_takes_only_the_necessary_cookies() -> None:
-    """A dialog offering "Nur notwendige" next to "Alle zulassen" is answered with the first."""
     html = "<html><body><button>Alle zulassen</button><button>Nur notwendige</button></body></html>"
 
     assert browser.find_consent_choice(html) == "Nur notwendige"
 
 
 def test_find_consent_choice_reads_submit_inputs() -> None:
-    """Submit inputs count as buttons."""
     assert browser.find_consent_choice(ACCEPT_ONLY_HTML) == "Alle akzeptieren"
 
 
 def test_find_consent_choice_on_result_page_is_none() -> None:
-    """A page without dialog needs no answer."""
     assert browser.find_consent_choice(RESULTS_HTML) is None
 
 
 def test_is_blocked_page_detects_sorry_url_and_captcha_markup() -> None:
-    """The sorry path and captcha markup are bot checks; a result page is not."""
     assert browser.is_blocked_page("https://www.google.de/sorry/index?continue=x", "<html></html>")
     assert browser.is_blocked_page(SEARCH_URL, CAPTCHA_PAGE)
     assert browser.is_blocked_page(SEARCH_URL, "<p>ungewöhnlichen Datenverkehr</p>")

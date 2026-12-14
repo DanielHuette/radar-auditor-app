@@ -39,9 +39,11 @@ from radarauditor.errors import (
     RadarError,
     StorageError,
 )
+from radarauditor.feedback.events import CODE_REASONS, INVALID_REASON_CODE
 from radarauditor.jobs import claude_code, worker
+from radarauditor.jobs.control_agent import PLANNED_CHECKS, PLANNED_REASONS
 from radarauditor.jobs.heartbeat import CapabilityProbe
-from radarauditor.jobs.mail_triage import ReadOutcome
+from radarauditor.scoring.catalog import check_names, load_catalogue
 
 JobFactory = Callable[..., Job]
 AVAILABLE = WorkerCapabilities(
@@ -50,15 +52,12 @@ AVAILABLE = WorkerCapabilities(
     claude_logged_in=True,
     browser_profile=False,
     analysis_available=True,
-    mail_reading_available=True,
 )
 NOT_LOGGED_IN = AVAILABLE.model_copy(
     update={
         "claude_logged_in": False,
         "analysis_available": False,
-        "analysis_reason": "Claude Code ist nicht angemeldet",
-        "mail_reading_available": False,
-        "mail_reading_reason": "Claude Code ist nicht angemeldet",
+        "analysis_reason": "Claude Code ist nicht mit dem Server-Schlüssel angemeldet",
     }
 )
 CATALOGUE_PATH = Path(__file__).resolve().parents[1] / "config" / "pruefkatalog.yaml"
@@ -547,150 +546,6 @@ async def test_serve_claims_no_collect_jobs_without_claude_code(
     assert kinds == [kind for kind in worker.PRIORITY if kind is not JobKind.COLLECT]
 
 
-class FakeReader:
-    def __init__(self, outcomes: list[ReadOutcome], stop: asyncio.Event, order: list[str]) -> None:
-        self.outcomes = outcomes
-        self.stop = stop
-        self.order = order
-        self.calls = 0
-
-    def read_one(self, now: datetime) -> ReadOutcome:
-        self.calls += 1
-        self.order.append("mail")
-        if self.calls >= len(self.outcomes):
-            self.stop.set()
-        return self.outcomes[min(self.calls, len(self.outcomes)) - 1]
-
-
-def use_reader(monkeypatch: pytest.MonkeyPatch, reader: FakeReader) -> None:
-    monkeypatch.setattr(
-        "radarauditor.jobs.mail_triage.MailReader", lambda repositories, settings: reader
-    )
-
-
-READ = ReadOutcome(handled=True, problem=None, claude_unavailable=False)
-NO_LOGIN = ReadOutcome(
-    handled=False, problem="Claude Code ist nicht angemeldet", claude_unavailable=True
-)
-
-
-async def test_idle_polls_issue_documents_before_reading_one_mail(
-    fake_repositories: MagicMock, settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    stop = asyncio.Event()
-    order: list[str] = []
-    reader = FakeReader([READ, READ], stop, order)
-    use_reader(monkeypatch, reader)
-    monkeypatch.setattr(
-        "radarauditor.documents.requests.process_pending_requests",
-        lambda repositories, current: order.append("documents") or 0,
-    )
-
-    await asyncio.wait_for(worker.serve(fake_repositories, settings, stop), timeout=2)
-
-    assert order == ["documents", "mail", "documents", "mail"]
-
-
-@pytest.mark.parametrize(
-    ("capabilities", "batch"), [(NOT_LOGGED_IN, 5), (AVAILABLE, 0)], ids=["no_claude", "off"]
-)
-async def test_no_mails_are_read_without_claude_code_or_when_switched_off(
-    fake_repositories: MagicMock,
-    settings: Settings,
-    monkeypatch: pytest.MonkeyPatch,
-    capabilities: WorkerCapabilities,
-    batch: int,
-) -> None:
-    stop = asyncio.Event()
-    monkeypatch.setattr(worker, "detect_capabilities", lambda current: capabilities)
-    reader = FakeReader([READ], asyncio.Event(), [])
-    use_reader(monkeypatch, reader)
-    polls: list[int] = []
-
-    def claim(kind: JobKind, limit: int) -> list[Job]:
-        if kind is worker.PRIORITY[-1]:
-            polls.append(1)
-            if len(polls) >= 2:
-                stop.set()
-        return []
-
-    fake_repositories.claim_jobs.side_effect = claim
-    quiet = settings.model_copy(update={"mail_triage_batch": batch})
-
-    await asyncio.wait_for(worker.serve(fake_repositories, quiet, stop), timeout=2)
-
-    assert reader.calls == 0
-
-
-async def test_a_mail_problem_pauses_reading_until_claude_code_is_checked_again(
-    fake_repositories: MagicMock, settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    stop = asyncio.Event()
-    order: list[str] = []
-    reader = FakeReader([NO_LOGIN, READ], stop, order)
-    use_reader(monkeypatch, reader)
-    detections: list[str] = []
-
-    def detect(current: Settings) -> WorkerCapabilities:
-        detections.append("detect")
-        order.append("detect")
-        return AVAILABLE
-
-    monkeypatch.setattr(worker, "detect_capabilities", detect)
-
-    await asyncio.wait_for(worker.serve(fake_repositories, settings, stop), timeout=2)
-
-    first_mail = order.index("mail")
-    second_mail = order.index("mail", first_mail + 1)
-    assert "detect" in order[first_mail:second_mail]
-    assert len(detections) >= 2
-
-
-async def test_a_mail_problem_reaches_the_heartbeat(
-    fake_repositories: MagicMock, settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    stop = asyncio.Event()
-    problem = "Die Mails im CRM lassen sich nicht abholen"
-    outcome = ReadOutcome(handled=False, problem=problem, claude_unavailable=False)
-    use_reader(monkeypatch, FakeReader([outcome, outcome], asyncio.Event(), []))
-    reasons: list[str | None] = []
-
-    def store(key: str, value: dict[str, object]) -> None:
-        capabilities = WorkerHeartbeat.model_validate(value).capabilities
-        reasons.append(capabilities.mail_reading_reason)
-        if capabilities.mail_reading_reason == problem:
-            stop.set()
-
-    fake_repositories.set_setting.side_effect = store
-
-    await asyncio.wait_for(worker.serve(fake_repositories, settings, stop), timeout=2)
-
-    assert reasons[0] is None
-    assert reasons[-1] == problem
-
-
-async def test_a_mail_run_that_fails_outright_is_logged(
-    fake_repositories: MagicMock,
-    settings: Settings,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    stop = asyncio.Event()
-
-    class Broken:
-        def read_one(self, now: datetime) -> ReadOutcome:
-            stop.set()
-            raise StorageError("offline")
-
-    monkeypatch.setattr(
-        "radarauditor.jobs.mail_triage.MailReader", lambda repositories, settings: Broken()
-    )
-
-    await asyncio.wait_for(worker.serve(fake_repositories, settings, stop), timeout=2)
-
-    assert "Reading mails failed: offline" in caplog.text
-
-
 async def test_collect_saves_rankings_derived_from_raw_audit(
     fake_repositories: MagicMock,
     settings: Settings,
@@ -883,11 +738,21 @@ async def test_analyse_jobs_run_the_analysis_step(
 @pytest.mark.parametrize(
     ("mode", "attempts", "reason", "wait"),
     [
-        ("not_logged_in", 1, "Claude Code ist nicht angemeldet", timedelta(minutes=10)),
+        (
+            "not_logged_in",
+            1,
+            "Claude Code ist nicht mit dem Server-Schlüssel angemeldet",
+            timedelta(minutes=10),
+        ),
         ("sleep", 2, "Claude Code hat nicht rechtzeitig geantwortet", timedelta(minutes=30)),
         ("invalid", 3, "Claude Code hat ungültige Dateien geschrieben", timedelta(hours=2)),
         ("error", 4, "Claude Code hat mit einem Fehler geantwortet", timedelta(hours=6)),
-        ("not_logged_in", 9, "Claude Code ist nicht angemeldet", timedelta(hours=6)),
+        (
+            "not_logged_in",
+            9,
+            "Claude Code ist nicht mit dem Server-Schlüssel angemeldet",
+            timedelta(hours=6),
+        ),
     ],
 )
 async def test_analyse_job_without_answer_is_requeued_with_backoff(
@@ -954,7 +819,11 @@ async def test_requeue_failure_of_an_analyse_job_is_only_logged(
     make_job: JobFactory,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    failing = AsyncMock(side_effect=AnalysisUnavailableError("Claude Code ist nicht angemeldet"))
+    failing = AsyncMock(
+        side_effect=AnalysisUnavailableError(
+            "Claude Code ist nicht mit dem Server-Schlüssel angemeldet"
+        )
+    )
     monkeypatch.setattr(worker, "run_job", failing)
     fake_repositories.requeue_job.side_effect = StorageError("offline")
 
@@ -1441,55 +1310,6 @@ async def test_score_reports_every_check_of_the_audit(
     ).read_text(encoding="utf-8")
 
 
-async def test_the_cockpit_assistant_runs_beside_the_jobs(
-    fake_repositories: MagicMock, settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    stop = asyncio.Event()
-    started: list[tuple[object, int]] = []
-    job_started = asyncio.Event()
-
-    async def run_assistant(desk: object, poll_seconds: int, current: asyncio.Event) -> None:
-        started.append((desk, poll_seconds))
-        await job_started.wait()
-        stop.set()
-
-    async def long_job(job: Job, repositories: MagicMock, current: Settings) -> None:
-        job_started.set()
-        await stop.wait()
-
-    monkeypatch.setattr("radarauditor.jobs.assistant.run_assistant", run_assistant)
-    monkeypatch.setattr(worker, "process_job", long_job)
-    fake_repositories.claim_jobs.return_value = [MagicMock(spec=Job)]
-
-    await asyncio.wait_for(worker.serve(fake_repositories, settings, stop), timeout=2)
-
-    ((desk, poll_seconds),) = started
-    assert type(desk).__name__ == "AssistantDesk"
-    assert poll_seconds == settings.cockpit_assistant_poll_seconds
-
-
-async def test_the_cockpit_assistant_can_be_switched_off(
-    fake_repositories: MagicMock, settings: Settings, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    stop = asyncio.Event()
-    started: list[int] = []
-
-    async def run_assistant(desk: object, poll_seconds: int, current: asyncio.Event) -> None:
-        started.append(poll_seconds)
-
-    def claim(kind: JobKind, limit: int) -> list[Job]:
-        stop.set()
-        return []
-
-    monkeypatch.setattr("radarauditor.jobs.assistant.run_assistant", run_assistant)
-    fake_repositories.claim_jobs.side_effect = claim
-    off = settings.model_copy(update={"cockpit_assistant_poll_seconds": 0})
-
-    await asyncio.wait_for(worker.serve(fake_repositories, off, stop), timeout=2)
-
-    assert started == []
-
-
 @pytest.mark.parametrize(
     ("kind", "service"), [(JobKind.COLLECT, "assistants"), (JobKind.ANALYSE, "analysis")]
 )
@@ -1512,6 +1332,7 @@ async def test_run_job_books_the_claude_tokens_of_an_audit_job(
                     "is_error": False,
                     "result": "x",
                     "usage": {"input_tokens": 5, "output_tokens": 7},
+                    "total_cost_usd": 0.25,
                 }
             ),
             "",
@@ -1519,24 +1340,31 @@ async def test_run_job_books_the_claude_tokens_of_an_audit_job(
 
     monkeypatch.setattr(worker, "_dispatch", dispatch)
 
-    await worker.run_job(job, fake_repositories, settings)
+    await worker.run_job(
+        job,
+        fake_repositories,
+        settings.model_copy(update={"anthropic_eur_per_usd": Decimal("0.9")}),
+    )
 
     fake_repositories.add_audit_cost.assert_called_once_with(
-        job.audit_id, "claude", service, calls=1, cost=Decimal(0), tokens_in=5, tokens_out=7
+        job.audit_id, "claude", service, calls=1, cost=Decimal("0.225"), tokens_in=5, tokens_out=7
     )
 
 
 @pytest.mark.parametrize("kind", [JobKind.SCORE, JobKind.REPORT, JobKind.SERP_RETRY])
 def test_jobs_that_do_not_use_claude_book_no_tokens(
-    fake_repositories: MagicMock, make_job: JobFactory, kind: JobKind
+    fake_repositories: MagicMock, settings: Settings, make_job: JobFactory, kind: JobKind
 ) -> None:
-    assert worker._usage_sink(make_job(kind), fake_repositories) is None
+    assert worker._usage_sink(make_job(kind), fake_repositories, settings) is None
 
 
 def test_a_job_without_an_audit_books_no_tokens(
-    fake_repositories: MagicMock, make_job: JobFactory
+    fake_repositories: MagicMock, settings: Settings, make_job: JobFactory
 ) -> None:
-    assert worker._usage_sink(make_job(JobKind.ANALYSE, audit_id=None), fake_repositories) is None
+    assert (
+        worker._usage_sink(make_job(JobKind.ANALYSE, audit_id=None), fake_repositories, settings)
+        is None
+    )
 
 
 async def test_collect_stops_before_anything_is_collected_when_a_migration_is_missing(
@@ -1598,3 +1426,44 @@ async def test_another_failed_step_still_sends_the_audit_to_repair(
     await worker.run_job(job, fake_repositories, settings)
 
     fake_repositories.enqueue.assert_called_once_with(JobKind.REPAIR, job.customer_id, job.audit_id)
+
+
+async def test_serve_publishes_the_names_of_the_checks_for_the_company_app(
+    fake_repositories: MagicMock, settings: Settings
+) -> None:
+    stop = asyncio.Event()
+
+    def claim(kind: JobKind, limit: int) -> list[Job]:
+        stop.set()
+        return []
+
+    fake_repositories.claim_jobs.side_effect = claim
+
+    await asyncio.wait_for(worker.serve(fake_repositories, settings, stop), timeout=2)
+
+    key, value = fake_repositories.set_setting.call_args_list[0].args
+    assert key == worker.CHECK_NAMES_SETTING
+    assert value == {
+        **check_names(load_catalogue(settings.catalogue_path)),
+        "planned_checks": sorted(PLANNED_CHECKS),
+        "planned_reasons": sorted(PLANNED_REASONS),
+        "invalid_reason": INVALID_REASON_CODE,
+        "reason_texts": CODE_REASONS,
+    }
+
+
+async def test_serve_starts_when_the_names_of_the_checks_cannot_be_published(
+    fake_repositories: MagicMock, settings: Settings
+) -> None:
+    stop = asyncio.Event()
+    fake_repositories.set_setting.side_effect = StorageError("offline")
+
+    def claim(kind: JobKind, limit: int) -> list[Job]:
+        stop.set()
+        return []
+
+    fake_repositories.claim_jobs.side_effect = claim
+
+    await asyncio.wait_for(worker.serve(fake_repositories, settings, stop), timeout=2)
+
+    fake_repositories.claim_jobs.assert_called()

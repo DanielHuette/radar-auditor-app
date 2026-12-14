@@ -1,10 +1,3 @@
-"""Build the RadarAuditor database the way the Supabase project has it.
-
-Context: A Supabase stand-in, the RadarAuditor migrations in order and the CRM tables between 005
-and 006, plus one administrator and one reader. | Input: supabase/migrations and the stubs next to
-this module. | Output: Callers, migration lists, project builder and a schema fingerprint.
-"""
-
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -65,21 +58,14 @@ select json_build_object(
 
 
 def migrations_through(last: str) -> list[Path]:
-    """RadarAuditor migrations in order, up to and including the one numbered last (e.g. "011")."""
     return sorted(path for path in MIGRATIONS.glob("*.sql") if path.name[:3] <= last)
 
 
 def migrations_after(first_excluded: str, last: str) -> list[Path]:
-    """RadarAuditor migrations numbered above first_excluded up to and including last, in order."""
     return [path for path in migrations_through(last) if path.name[:3] > first_excluded]
 
 
 def migration(number: str) -> Path:
-    """The migration file numbered number.
-
-    Raises:
-        FileNotFoundError: If there is none.
-    """
     found = sorted(MIGRATIONS.glob(f"{number}_*.sql"))
     if len(found) != 1:
         raise FileNotFoundError(f"No single migration {number} in {MIGRATIONS}")
@@ -87,12 +73,6 @@ def migration(number: str) -> Path:
 
 
 def build_project(database: Database, migrations: Sequence[Path]) -> None:
-    """Set up the Supabase stand-in, apply the migrations with the CRM in between, add the users.
-
-    Args:
-        database: Empty database.
-        migrations: RadarAuditor migrations in the order to apply them.
-    """
     database.run_file(_SUPABASE_STUB)
     crm_applied = False
     for path in migrations:
@@ -104,5 +84,4 @@ def build_project(database: Database, migrations: Sequence[Path]) -> None:
 
 
 def schema_fingerprint(database: Database) -> Any:
-    """Everything a migration may change: functions with rights, rules, columns, policies, rows."""
     return database.value(_FINGERPRINT_SQL)

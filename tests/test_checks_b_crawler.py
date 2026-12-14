@@ -44,6 +44,7 @@ THRESHOLDS: dict[str, dict[str, float | int | str]] = {
     "b20": {},
     "b21": {},
     "b22": SAME_PAGE_LIMITS,
+    "b23": {},
 }
 Edit = Callable[..., RawAudit]
 Outcome = CheckOutcome
@@ -987,3 +988,42 @@ def test_b22_the_visitor_and_bingbot_get_the_same_page(raw_audit_full: RawAudit)
 def test_a_threshold_that_is_missing_stops_the_check(raw_audit_full: RawAudit) -> None:
     with pytest.raises(ScoringError):
         run("b22", raw_audit_full, {})
+
+
+def test_b23_business_markup_with_name_and_address_passes(raw_audit_full: RawAudit) -> None:
+    outcome, measured = _run("b23", raw_audit_full)
+    assert outcome is Outcome.PASSED
+    assert measured["markup_objects"] >= 1
+
+
+def test_b23_without_any_markup_fails(raw_audit_full: RawAudit, with_website: Edit) -> None:
+    raw = _update_all(raw_audit_full, with_website, json_ld=[])
+    assert _run("b23", raw)[0] is Outcome.FAILED
+
+
+@pytest.mark.parametrize(
+    ("markup", "expected"),
+    [
+        ({"@type": "Organization", "name": "Muster"}, Outcome.FAILED),
+        ({"@type": "LocalBusiness", "address": {"addressLocality": "Münster"}}, Outcome.FAILED),
+        ({"@type": "LocalBusiness", "name": " ", "address": "Hauptstraße 5"}, Outcome.FAILED),
+        (
+            {"@type": "LocalBusiness", "name": "Muster", "address": {"postalCode": "48143"}},
+            Outcome.FAILED,
+        ),
+        ({"@type": "LocalBusiness", "name": "Muster", "address": "Hauptstraße 5"}, Outcome.PASSED),
+        (
+            {
+                "@type": "RoofingContractor",
+                "name": "Muster",
+                "address": {"addressLocality": "Münster"},
+            },
+            Outcome.PASSED,
+        ),
+    ],
+)
+def test_b23_needs_a_name_and_a_street_or_town(
+    raw_audit_full: RawAudit, with_website: Edit, markup: dict[str, object], expected: Outcome
+) -> None:
+    raw = _update_all(raw_audit_full, with_website, json_ld=[markup])
+    assert _run("b23", raw)[0] is expected

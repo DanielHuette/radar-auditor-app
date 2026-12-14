@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 API_BASE_URL = "https://api.dataforseo.com"
 USER_DATA_PATH = "/v3/appendix/user_data"
 ORGANIC_TASKS = "/v3/serp/google/organic"
+BING_ORGANIC_TASKS = "/v3/serp/bing/organic"
 TASK_POST = "/task_post"
 TASKS_READY = "/tasks_ready"
 TASK_GET = "/task_get"
@@ -460,6 +461,15 @@ async def search_google(
         **_search_location(latitude, longitude),
     }
     return await _search(client, ORGANIC_TASKS, phrases, task, "google")
+
+
+async def search_bing(client: DataForSeoClient, phrases: list[str]) -> PaidSearchBatch:
+    task = {
+        "language_code": LANGUAGE_CODE,
+        "location_code": GERMANY_LOCATION_CODE,
+        "depth": RESULTS_PER_PAGE,
+    }
+    return await _search(client, BING_ORGANIC_TASKS, phrases, task, "bing")
 
 
 async def _search(

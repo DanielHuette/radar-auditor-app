@@ -1,6 +1,3 @@
--- Identifiers the worker needs to read the customer's own Google data with the operator's authorisation.
--- google_location_name: Business Profile location as "locations/<id>"; analytics_property_id: numeric GA4 property id.
-
 alter table customer_access add column if not exists google_location_name text;
 alter table customer_access add column if not exists analytics_property_id text;
 

@@ -17,11 +17,29 @@ class Source(StrEnum):
     CHATGPT = "chatgpt"
     CLAUDE = "claude"
     GOOGLE_AI = "google_ai"
+    GEMINI = "gemini"
+    COPILOT = "copilot"
     GOOGLE_SEARCH = "google_search"
     GOOGLE_MAPS = "google_maps"
     DATAFORSEO = "dataforseo"
     APIFY = "apify"
     PROSPECT_SEARCH = "prospect_search"
+
+
+TOTAL_CAP_KEY = "total_monthly_cost_cap_eur"
+AUDIT_SOURCES = frozenset(
+    {
+        Source.PLACES,
+        Source.CHATGPT,
+        Source.GOOGLE_AI,
+        Source.GEMINI,
+        Source.COPILOT,
+        Source.GOOGLE_SEARCH,
+        Source.GOOGLE_MAPS,
+        Source.DATAFORSEO,
+        Source.APIFY,
+    }
+)
 
 
 class SourceSetting(BaseModel):
@@ -37,6 +55,8 @@ DEFAULT_SOURCES: dict[Source, SourceSetting] = {
     Source.CHATGPT: SourceSetting(enabled=True, daily_cap=200, monthly_cost_cap_eur=Decimal(5)),
     Source.CLAUDE: SourceSetting(enabled=True, daily_cap=200),
     Source.GOOGLE_AI: SourceSetting(enabled=True, daily_cap=200),
+    Source.GEMINI: SourceSetting(enabled=True, daily_cap=200, monthly_cost_cap_eur=Decimal(5)),
+    Source.COPILOT: SourceSetting(enabled=True, daily_cap=200, monthly_cost_cap_eur=Decimal(5)),
     Source.GOOGLE_SEARCH: SourceSetting(enabled=True, daily_cap=300),
     Source.GOOGLE_MAPS: SourceSetting(enabled=True, daily_cap=500),
     Source.DATAFORSEO: SourceSetting(
@@ -62,11 +82,14 @@ class SourcesSettings(BaseModel):
     chatgpt: SourceSetting = DEFAULT_SOURCES[Source.CHATGPT]
     claude: SourceSetting = DEFAULT_SOURCES[Source.CLAUDE]
     google_ai: SourceSetting = DEFAULT_SOURCES[Source.GOOGLE_AI]
+    gemini: SourceSetting = DEFAULT_SOURCES[Source.GEMINI]
+    copilot: SourceSetting = DEFAULT_SOURCES[Source.COPILOT]
     google_search: SourceSetting = DEFAULT_SOURCES[Source.GOOGLE_SEARCH]
     google_maps: SourceSetting = DEFAULT_SOURCES[Source.GOOGLE_MAPS]
     dataforseo: SourceSetting = DEFAULT_SOURCES[Source.DATAFORSEO]
     apify: SourceSetting = DEFAULT_SOURCES[Source.APIFY]
     prospect_search: SourceSetting = DEFAULT_SOURCES[Source.PROSPECT_SEARCH]
+    total_monthly_cost_cap_eur: Decimal | None = Field(default=None, ge=0)
 
     @model_validator(mode="before")
     @classmethod
@@ -81,6 +104,8 @@ class SourcesSettings(BaseModel):
                 merged[source.value] = {**default.model_dump(), **stored}
             elif given is not None:
                 merged[source.value] = given
+        if TOTAL_CAP_KEY in value:
+            merged[TOTAL_CAP_KEY] = value[TOTAL_CAP_KEY]
         return merged
 
     def of(self, source: Source) -> SourceSetting:
@@ -101,8 +126,6 @@ class WorkerCapabilities(BaseModel):
     browser_profile: bool
     analysis_available: bool
     analysis_reason: str | None = None
-    mail_reading_available: bool = False
-    mail_reading_reason: str | None = None
 
 
 class WorkerHeartbeat(BaseModel):

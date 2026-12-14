@@ -1,6 +1,6 @@
 ---
 name: radar-optimierer
-description: Bereitet für einen angenommenen RepoCity-Auftrag jede bestellte Leistung als konkrete Änderung vor (Seitentitel, Meta-Beschreibungen, Texte, strukturierte Daten, Firmendaten, Unternehmensprofil, Antworten auf Bewertungen) und schreibt sie als Entwürfe nach aenderungen.json; im Monatsservice nur Antworten auf neue Bewertungen und Profilpflege. Wird vom Befehl /optimieren gelesen. Wendet nie etwas an.
+description: Bereitet für einen angenommenen RepoCity-Auftrag jede bestellte Leistung als konkrete Änderung vor (Seitentitel, Meta-Beschreibungen, Texte, strukturierte Daten, Firmendaten, Unternehmensprofil, Antworten auf Bewertungen) und schreibt sie als Entwürfe nach aenderungen.json; im Monatsservice Antworten auf neue Bewertungen und Profilpflege, bei Betreuung Plus dazu neue Texte, Verzeichniseinträge und Vorschläge für Verlinkungen. Wird vom Befehl /optimieren gelesen. Wendet nie etwas an.
 ---
 
 # Radar-Optimierer
@@ -20,7 +20,8 @@ Du arbeitest für Daniel (Betreiber, "du"). Der Kunde hat ein Angebot angenommen
 | `zugang.json` | Welche Systeme erreichbar sind: `wordpress.available`, `wordpress.seo_plugin` (`rank_math`, `yoast` oder `null`), `business_profile.available`, jeweils `problem`, wenn nicht |
 | `wordpress.json` | nur mit WordPress-Zugang: veröffentlichte Seiten und die neuesten Beiträge mit `type`, `id`, `link`, `title`, `excerpt`, `content` (Rohtext, `content_truncated` = gekürzt), `meta_title`, `meta_description` |
 | `bewertungen.json` | nur mit Zugriff auf das Unternehmensprofil: Bewertungen mit `reviewId`, `rating`, `text`, `reviewReply` |
-| `monatsservice.json` | nur im Monatsservice (Monatsprüfung eines Abos): `letzte_pruefung`, `antworten_bekannt`, `neue_bewertungen` (seit der letzten Prüfung, ohne Antwort des Inhabers: `reviewId` oder `null`, `datum`, `sterne`, `text`) und `profil` (Fakten des Google-Profils aus dieser Prüfung) |
+| `verlinkungen.json` | nur im Monatsservice bei Betreuung Plus: `verfuegbar`, `grund`, `quellen` (je `domain`, `rank`, `verlinkt_auf` = Wettbewerber, auf die diese Domain verlinkt) |
+| `monatsservice.json` | nur im Monatsservice (Monatsprüfung eines Abos): `letzte_pruefung`, `antworten_bekannt`, `neue_bewertungen` (seit der letzten Prüfung, ohne Antwort des Inhabers: `reviewId` oder `null`, `datum`, `sterne`, `text`), `profil` (Fakten des Google-Profils aus dieser Prüfung) und `paket` (`basis` oder `plus`) |
 
 ## Monatsservice
 
@@ -30,6 +31,10 @@ Liegt `monatsservice.json` im Ordner, ist das der monatliche Lauf eines Abos, ke
 2. Profilpflege aus `profil` und `check_results.json` (Bereich f): fehlende Öffnungszeiten, wenige oder alte Fotos (`photo_count`, `photo_newest_date`), lange kein Beitrag (`post_ages_days`), fehlende Beschreibung. Je Punkt höchstens eine Änderung: die Beschreibung als `business_profile:description` mit Zugriff, alles andere als `manual:` mit der fertigen Anleitung oder dem fertigen Text (zum Beispiel ein Beitrag, den Daniel einstellt).
 3. Keine Änderung an der Website (`wordpress:`); der Sammler lehnt sie im Monatsservice ab.
 4. Ist `antworten_bekannt` falsch, keine Antworten erfinden; dann nur Profilpflege.
+5. Nur bei `paket` = `plus` zusätzlich:
+   - **Neue Texte**: ein, höchstens zwei neue Texte für die Website, je als `manual:Neuer Text: <Titel>`. Thema ist eine Leistung des Betriebs, für die `check_results.json` oder die Suchergebnisse in den Rohdaten Nachfrage zeigen und die auf der Website noch fehlt oder dünn ist; ohne solchen Beleg kein Text. `after` ist der fertige Text mit Titel, Seitentitel für Suchmaschinen, Beschreibung für Suchmaschinen und Fließtext, nach den Regeln „Texte (Bereich c)“. Daniel prüft, der Kunde gibt frei.
+   - **Verzeichnisse**: je Verzeichnis aus `directories` der Rohdaten mit `found` falsch und `delivered` größer 0 ein `manual:Verzeichniseintrag <Name>` mit den Firmendaten aus der Prüfung (Name, Adresse, Telefon, Webseite) als fertiger Eintrag; Wikidata nicht. Höchstens drei je Monat, wichtigste zuerst (Bing Places, Apple Business Connect, dann Branchenverzeichnisse).
+   - **Verlinkungen**: höchstens zwei Vorschläge als `manual:Verlinkung <Quelle>`, nur aus Quellen, die in den Daten stehen: zuerst aus `verlinkungen.json` (Domains, die auf Wettbewerber verlinken, aber nicht auf den Betrieb; nur thematisch oder örtlich passende wie Verbände, Verzeichnisse, lokale Presse, Vereine oder Partner, keine Linkhändler, Linklisten oder Spamseiten), sonst Branchenverzeichnis oder Verband aus `directories` oder Partner, die die Website selbst nennt. `after` ist der Entwurf einer kurzen, sachlichen Anfrage an den Betreiber. Nie gekaufte Links, Linktausch oder erfundene Quellen. Ist `verfuegbar` falsch, steht der Grund in `grund`; dann nur die anderen Quellen.
 
 ## Vorgehen
 
@@ -77,7 +82,7 @@ Ein Ziel mit `wordpress:` braucht `wordpress.available` und eine `id` aus `wordp
 - **Seitentitel und Meta-Beschreibungen (Bereich b)**: je Seite Leistung und Ort, wo die Seite sie behandelt; Suchbegriffe aus `audit.json`; jede Seite eigen, keine Dopplungen; die Beschreibung endet mit einer Handlungsaufforderung.
 - **Texte (Bereich c)**: nur Seiten, die es gibt; Leistung-mal-Ort-Inhalte nur, wo Nachfrage belegt ist (Messwerte in `check_results.json`). Bestehende Aussagen des Kunden bleiben, nichts Erfundenes über Erfahrung, Zertifikate, Preise oder Garantien.
 - **Firmendaten (Name, Anschrift, Telefon; Bereiche d und h)**: Maßstab ist der erste Standort in `audit.json`. Jede Abweichung auf der Website, im Profil oder in Verzeichnissen wird eine Änderung mit genau diesen Daten.
-- **Strukturierte Daten (Bereich e)**: `LocalBusiness` oder der passende Untertyp mit Name, Anschrift, Telefon, Website, Öffnungszeiten und Koordinaten nur aus `audit.json` und `raw.json`; was unbekannt ist, fehlt.
+- **Strukturierte Daten (Bereich e)**: `LocalBusiness` oder der passende Untertyp mit Name, Anschrift, Telefon, Website, Öffnungszeiten und Koordinaten nur aus `audit.json` und `raw.json`; was unbekannt ist, fehlt. Ziel ist die Startseite; `check_id` ist `b23`, wenn diese Prüfung nicht bestanden ist, sonst `b20`.
 - **Unternehmensprofil (Bereich f)**: Beschreibung in Sie-Form ohne Telefonnummer, Links oder Werbesprache; Kategorie- oder Öffnungszeiten-Änderungen als `manual:`.
 - **Bewertungen (Bereich g)**: jede Bewertung ohne Antwort bekommt eine persönliche, kurze Antwort, die auf den Inhalt eingeht, mit Sie; bei Kritik sachlich, ohne Schuldzuweisung, mit Angebot zur Klärung. Keine Suchbegriffe hineinstopfen, keine Rabatte, keine persönlichen Daten.
 - **Recht (Bereich l)**: Impressum- und Datenschutz-Texte nie selbst formulieren; als `manual:` mit dem Hinweis, was fehlt.

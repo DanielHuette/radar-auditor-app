@@ -95,7 +95,10 @@ def test_claude_code_path_delivers_its_files(
     ("runner", "reason"),
     [
         (failing_runner(ClaudeCodeFailure.NOT_INSTALLED), "Claude Code ist nicht installiert"),
-        (failing_runner(ClaudeCodeFailure.NOT_LOGGED_IN), "Claude Code ist nicht angemeldet"),
+        (
+            failing_runner(ClaudeCodeFailure.NOT_LOGGED_IN),
+            "Claude Code ist nicht mit dem Server-Schlüssel angemeldet",
+        ),
         (
             failing_runner(ClaudeCodeFailure.TIMEOUT),
             "Claude Code hat nicht rechtzeitig geantwortet",
@@ -147,7 +150,7 @@ def test_failed_delivery_removes_the_folder(
     ("mode", "reason"),
     [
         ("ok", None),
-        ("not_logged_in", "Claude Code ist nicht angemeldet"),
+        ("not_logged_in", "Claude Code ist nicht mit dem Server-Schlüssel angemeldet"),
         ("invalid", "Claude Code hat ungültige Dateien geschrieben"),
         ("sleep", "Claude Code hat nicht rechtzeitig geantwortet"),
         ("error", "Claude Code hat mit einem Fehler geantwortet"),

@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit
 
@@ -7,7 +8,13 @@ import httpx
 
 from radarauditor.collectors.page_parts import visible_main_text
 from radarauditor.collectors.patterns import site_key
-from radarauditor.collectors.snapshot import AgentFetch, PageSnapshot, SitemapEntry, UrlProbe
+from radarauditor.collectors.snapshot import (
+    AgentFetch,
+    LlmsTxt,
+    PageSnapshot,
+    SitemapEntry,
+    UrlProbe,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +44,8 @@ SITEMAP_PROBE_SAMPLE = 20
 CONCURRENT_PROBES = 4
 SCHEMES = ("http", "https")
 HOST_PREFIXES = ("", "www.")
+LLMS_PATH = "/llms.txt"
+MARKDOWN_LINK = re.compile(r"\[[^\]]+\]\((https?://[^)\s]+)\)")
 
 
 @dataclass(frozen=True)
@@ -44,6 +53,7 @@ class Extras:
     agent_fetches: list[AgentFetch]
     variant_probes: list[UrlProbe]
     sitemap_probes: list[UrlProbe]
+    llms_txt: LlmsTxt
 
 
 async def _fetch_as(
@@ -128,6 +138,30 @@ def variant_urls(start_url: str, pages: list[PageSnapshot]) -> list[str]:
     return urls
 
 
+def read_llms_txt(status: int, content_type: str, text: str) -> LlmsTxt:
+    if status != 200:
+        return LlmsTxt(status=status)
+    is_text = "html" not in content_type.lower() and not text.lstrip().startswith("<")
+    first = next((line.strip() for line in text.splitlines() if line.strip()), "")
+    return LlmsTxt(
+        status=status,
+        is_text=is_text,
+        has_title=is_text and first.startswith("# "),
+        links=len(MARKDOWN_LINK.findall(text)) if is_text else 0,
+    )
+
+
+async def fetch_llms_txt(client: httpx.AsyncClient, start_url: str) -> LlmsTxt:
+    parts = urlsplit(start_url)
+    try:
+        response = await client.get(f"{parts.scheme}://{parts.netloc}{LLMS_PATH}")
+    except httpx.HTTPError as error:
+        return LlmsTxt(status=None, error=type(error).__name__)
+    return read_llms_txt(
+        response.status_code, response.headers.get("content-type", ""), response.text
+    )
+
+
 def sitemap_sample(entries: list[SitemapEntry]) -> list[str]:
     step = max(1, len(entries) // SITEMAP_PROBE_SAMPLE)
     return [entry.url for entry in entries[::step][:SITEMAP_PROBE_SAMPLE]]
@@ -143,10 +177,11 @@ async def collect(
     agent_fetches = await fetch_as_agents(client, start_url, delay_seconds)
     variants = await probe_all(client, variant_urls(start_url, pages), delay_seconds)
     sampled = await probe_all(client, sitemap_sample(sitemap_entries), delay_seconds)
+    llms_txt = await fetch_llms_txt(client, start_url)
     logger.info(
         "Probed %d address variants, %d sitemap entries, %d crawler identities",
         len(variants),
         len(sampled),
         len(agent_fetches),
     )
-    return Extras(agent_fetches, variants, sampled)
+    return Extras(agent_fetches, variants, sampled, llms_txt)

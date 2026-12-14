@@ -1,9 +1,3 @@
-"""Tests for the search parsers and the searches on the shared browser.
-
-Context: Unit tests on saved pages and a fake browser, no network. | Input: Fixtures. |
-Output: Assertions.
-"""
-
 import base64
 from pathlib import Path
 
@@ -29,7 +23,6 @@ CAPTCHA_HTML = """
 
 @pytest.fixture
 def google_html(fixtures_dir: Path) -> str:
-    """Saved Google result page for the phrase Dachdecker Münster."""
     return (fixtures_dir / "google_dachdecker_muenster.html").read_text(encoding="utf-8")
 
 
@@ -39,7 +32,6 @@ def _bing_redirect(target: str) -> str:
 
 
 def test_parse_result_page_reads_organic_results_by_distinct_domain(google_html: str) -> None:
-    """`parse_result_page` reads organic results by distinct domain."""
     result = serp.parse_result_page(google_html, "Dachdecker Münster")
 
     assert result.phrase == "Dachdecker Münster"
@@ -53,7 +45,6 @@ def test_parse_result_page_reads_organic_results_by_distinct_domain(google_html:
 
 
 def test_parse_result_page_reads_local_pack(google_html: str) -> None:
-    """`parse_result_page` reads local pack."""
     result = serp.parse_result_page(google_html, "Dachdecker Münster")
 
     assert result.local_pack == [
@@ -64,7 +55,6 @@ def test_parse_result_page_reads_local_pack(google_html: str) -> None:
 
 
 def test_parse_result_page_reads_ai_overview(google_html: str) -> None:
-    """`parse_result_page` reads ai overview."""
     result = serp.parse_result_page(google_html, "Dachdecker Münster")
 
     assert result.ai_overview_present is True
@@ -80,7 +70,6 @@ def test_parse_result_page_reads_ai_overview(google_html: str) -> None:
 
 
 def test_parse_result_page_reads_people_also_ask(google_html: str) -> None:
-    """`parse_result_page` reads people also ask."""
     result = serp.parse_result_page(google_html, "Dachdecker Münster")
 
     assert result.people_also_ask == [
@@ -91,7 +80,6 @@ def test_parse_result_page_reads_people_also_ask(google_html: str) -> None:
 
 
 def test_parse_result_page_without_features_returns_empty_lists() -> None:
-    """`parse_result_page` without features returns empty lists."""
     html = """<html><body><div id="search"><div id="rso"><div class="g">
     <a href="https://example.de/"><h3>Example</h3></a></div></div></div></body></html>"""
 
@@ -128,7 +116,6 @@ BRAND_HTML = """<html><body>
 
 
 def test_parse_result_page_reads_ads_and_knowledge_panel() -> None:
-    """Sponsored blocks give advertiser domains; the right-hand panel is detected."""
     result = serp.parse_result_page(BRAND_HTML, "Dachdeckerei Muster")
 
     assert result.ads == ["dach-schmidt.de", "bedachungen-meier.de", "krause-bau.de"]
@@ -137,7 +124,6 @@ def test_parse_result_page_reads_ads_and_knowledge_panel() -> None:
 
 
 def test_parse_result_page_detects_panel_by_heading_in_right_column() -> None:
-    """A right-hand column with a heading counts as panel; an empty one does not."""
     with_heading = '<html><body><div id="rhs"><div role="heading">Muster</div></div></body></html>'
     empty = '<html><body><div id="rhs"><p>Weitere Suchanfragen</p></div></body></html>'
 
@@ -146,7 +132,6 @@ def test_parse_result_page_detects_panel_by_heading_in_right_column() -> None:
 
 
 def test_parse_result_page_names_advertiser_without_link_target() -> None:
-    """A sponsored block without any domain falls back to its heading."""
     html = """<html><body><div><span>Gesponsert</span>
     <a href="/aclk?sa=L"><div role="heading">Dachprofi Nord</div></a></div></body></html>"""
 
@@ -163,7 +148,6 @@ IMAGES_HTML = """<html><body><div id="search">
 
 
 def test_parse_image_page_lists_source_domains_once() -> None:
-    """Image results give their source domains in order, without Google's own hosts."""
     result = serp.parse_image_page(IMAGES_HTML, "Dachdecker Münster")
 
     assert result.vertical == "images"
@@ -172,7 +156,6 @@ def test_parse_image_page_lists_source_domains_once() -> None:
 
 
 def test_parse_image_page_reads_only_the_first_results(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Results beyond the limit are ignored."""
     monkeypatch.setattr(serp, "IMAGE_RESULT_LIMIT", 2)
 
     result = serp.parse_image_page(IMAGES_HTML, "Dachdecker Münster")
@@ -181,13 +164,11 @@ def test_parse_image_page_reads_only_the_first_results(monkeypatch: pytest.Monke
 
 
 def test_parse_image_page_on_captcha_raises() -> None:
-    """A captcha instead of image results is a temporary failure."""
     with pytest.raises(SearchBlockedError):
         serp.parse_image_page(CAPTCHA_HTML, "Dachdecker Münster")
 
 
 def test_parse_result_page_falls_back_to_local_block_heading() -> None:
-    """`parse_result_page` falls back to local block heading."""
     html = """<html><body><div id="search"><div id="rso"><div class="MjjYud">
     <div><div role="heading" aria-level="2">Orte</div>
     <div class="entry"><span role="heading" aria-level="3">Malerbetrieb Sander</span></div>
@@ -200,19 +181,16 @@ def test_parse_result_page_falls_back_to_local_block_heading() -> None:
 
 
 def test_parse_result_page_on_consent_page_raises() -> None:
-    """`parse_result_page` on consent page raises."""
     with pytest.raises(TransientCollectionError, match="consent"):
         serp.parse_result_page(CONSENT_HTML, "x")
 
 
 def test_parse_result_page_on_captcha_raises() -> None:
-    """`parse_result_page` on captcha raises."""
     with pytest.raises(SearchBlockedError, match="captcha"):
         serp.parse_result_page(CAPTCHA_HTML, "x")
 
 
 def test_parse_bing_page_resolves_redirects_and_cites() -> None:
-    """`parse_bing_page` resolves redirects and cites."""
     html = f"""<html><body><ol id="b_results">
     <li class="b_algo"><h2><a href="{_bing_redirect("https://www.dachdecker-hollenbeck.de/")}">
     Hollenbeck</a></h2><cite>https://www.dachdecker-hollenbeck.de</cite></li>
@@ -234,13 +212,11 @@ def test_parse_bing_page_resolves_redirects_and_cites() -> None:
 
 
 def test_parse_bing_page_on_captcha_raises() -> None:
-    """`parse_bing_page` on captcha raises."""
     with pytest.raises(SearchBlockedError):
         serp.parse_bing_page(CAPTCHA_HTML, "x")
 
 
 def test_ai_overview_names_strips_articles_and_single_words() -> None:
-    """`ai_overview_names` strips articles and single words."""
     names = serp.ai_overview_names(
         "Die Dachdeckerei Hollenbeck GmbH ist bekannt. Laut Kunden ist Overmann gut."
     )
@@ -254,7 +230,6 @@ SEARCH_PHRASES = ["Dachdecker Münster", "Dachsanierung Münster", "Flachdach M�
 async def test_search_all_handles_consent_and_parses_every_phrase(
     fake_browser: BrowserFactory, google_html: str
 ) -> None:
-    """`search_all` answers consent once, pauses between phrases and parses every page."""
     fake = fake_browser([CONSENT_HTML, google_html, google_html])
 
     async with fake.service as service:
@@ -276,7 +251,6 @@ async def test_search_all_handles_consent_and_parses_every_phrase(
 async def test_search_all_defers_the_rest_when_google_blocks(
     fake_browser: BrowserFactory, google_html: str
 ) -> None:
-    """A captcha keeps the results so far and defers the blocked phrase and all after it."""
     fake = fake_browser([google_html, CAPTCHA_HTML])
 
     async with fake.service as service:
@@ -291,7 +265,6 @@ async def test_search_all_defers_the_rest_when_google_blocks(
 async def test_search_all_defers_everything_when_the_browser_fails(
     fake_browser: BrowserFactory,
 ) -> None:
-    """A browser error defers the phrases instead of dropping them."""
     fake = fake_browser([])
     fake.page.failure = PlaywrightError("net::ERR_TIMED_OUT")
 
@@ -304,7 +277,6 @@ async def test_search_all_defers_everything_when_the_browser_fails(
 
 
 async def test_search_all_without_phrases_skips_the_browser(fake_browser: BrowserFactory) -> None:
-    """`search_all` without phrases never starts the browser."""
     fake = fake_browser([])
 
     async with fake.service as service:
@@ -315,7 +287,6 @@ async def test_search_all_without_phrases_skips_the_browser(fake_browser: Browse
 
 
 async def test_search_bing_uses_bing_url(fake_browser: BrowserFactory) -> None:
-    """`search_bing` opens Bing in German and reads the organic results."""
     fake = fake_browser(['<li class="b_algo"><h2><a href="https://example.de/">E</a></h2></li>'])
 
     async with fake.service as service:
@@ -328,7 +299,6 @@ async def test_search_bing_uses_bing_url(fake_browser: BrowserFactory) -> None:
 
 
 async def test_search_images_uses_image_vertical(fake_browser: BrowserFactory) -> None:
-    """`search_images` opens Google Images and returns image results."""
     fake = fake_browser([IMAGES_HTML])
 
     async with fake.service as service:
@@ -341,7 +311,6 @@ async def test_search_images_uses_image_vertical(fake_browser: BrowserFactory) -
 
 
 def test_deferral_note_names_count_and_reason() -> None:
-    """The note marks deferred searches so a retry can replace it."""
     note = serp.deferral_note(2, "www.google.de shows a bot check")
 
     assert note == "2 searches deferred to a retry: www.google.de shows a bot check"

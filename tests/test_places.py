@@ -1,8 +1,3 @@
-"""Tests for the Places API (New) collector.
-
-Context: Unit tests with mocked external calls. | Input: Fixtures. | Output: Assertions.
-"""
-
 import json
 from decimal import Decimal
 
@@ -55,7 +50,6 @@ FULL_PLACE = _place(
 
 @respx.mock
 async def test_find_place_returns_first_id_and_sends_field_mask() -> None:
-    """`find_place` returns first id and sends field mask."""
     route = respx.post(places.SEARCH_TEXT_URL).mock(
         return_value=httpx.Response(200, json={"places": [{"id": "ChIJ-a"}, {"id": "ChIJ-b"}]})
     )
@@ -71,7 +65,6 @@ async def test_find_place_returns_first_id_and_sends_field_mask() -> None:
 
 @respx.mock
 async def test_find_place_returns_none_without_results() -> None:
-    """`find_place` returns none without results."""
     respx.post(places.SEARCH_TEXT_URL).mock(return_value=httpx.Response(200, json={}))
 
     assert await places.find_place("Unbekannt", "Münster", KEY) is None
@@ -79,7 +72,6 @@ async def test_find_place_returns_none_without_results() -> None:
 
 @respx.mock
 async def test_place_details_maps_every_field() -> None:
-    """`place_details` maps every field."""
     route = respx.get(f"{places.PLACES_BASE_URL}/places/ChIJ-own").mock(
         return_value=httpx.Response(200, json=FULL_PLACE)
     )
@@ -111,7 +103,6 @@ async def test_place_details_maps_every_field() -> None:
 
 @respx.mock
 async def test_place_details_tolerates_sparse_profile() -> None:
-    """`place_details` tolerates sparse profile."""
     respx.get(f"{places.PLACES_BASE_URL}/places/ChIJ-x").mock(
         return_value=httpx.Response(200, json={"id": "ChIJ-x", "websiteUri": "kein link"})
     )
@@ -128,7 +119,6 @@ async def test_place_details_tolerates_sparse_profile() -> None:
 
 @respx.mock
 async def test_place_details_raises_on_unknown_place() -> None:
-    """`place_details` raises on unknown place."""
     respx.get(f"{places.PLACES_BASE_URL}/places/missing").mock(
         return_value=httpx.Response(404, json={"error": {"message": "Not found"}})
     )
@@ -139,7 +129,6 @@ async def test_place_details_raises_on_unknown_place() -> None:
 
 @respx.mock
 async def test_place_details_raises_on_malformed_answer() -> None:
-    """`place_details` raises on malformed answer."""
     respx.get(f"{places.PLACES_BASE_URL}/places/x").mock(
         return_value=httpx.Response(200, json={"displayName": {"text": "ohne id"}})
     )
@@ -150,7 +139,6 @@ async def test_place_details_raises_on_malformed_answer() -> None:
 
 @respx.mock
 async def test_top_competitors_sends_location_bias_and_keeps_order() -> None:
-    """`top_competitors` sends location bias and keeps order."""
     route = respx.post(places.SEARCH_TEXT_URL).mock(
         return_value=httpx.Response(
             200,
@@ -177,14 +165,12 @@ async def test_top_competitors_sends_location_bias_and_keeps_order() -> None:
 
 
 async def test_top_competitors_rejects_invalid_limit() -> None:
-    """`top_competitors` rejects invalid limit."""
     with pytest.raises(ValueError, match="limit"):
         await places.top_competitors("Dachdecker Münster", 51.96, 7.63, KEY, limit=0)
 
 
 @respx.mock
 async def test_rate_limit_is_retried_then_transient() -> None:
-    """Rate limit is retried then transient."""
     route = respx.post(places.SEARCH_TEXT_URL).mock(return_value=httpx.Response(429))
 
     with pytest.raises(TransientCollectionError):
@@ -195,7 +181,6 @@ async def test_rate_limit_is_retried_then_transient() -> None:
 
 @respx.mock
 async def test_forbidden_key_is_permanent() -> None:
-    """Forbidden key is permanent."""
     route = respx.post(places.SEARCH_TEXT_URL).mock(return_value=httpx.Response(403))
 
     with pytest.raises(CollectionError) as raised:
@@ -207,7 +192,6 @@ async def test_forbidden_key_is_permanent() -> None:
 
 @respx.mock
 async def test_ranked_place_ids_asks_for_identifiers_only() -> None:
-    """The grid fallback requests only place ids, biased to the grid point."""
     route = respx.post(places.SEARCH_TEXT_URL).mock(
         return_value=httpx.Response(200, json={"places": [{"id": "ChIJ-a"}, {"id": "ChIJ-own"}]})
     )
@@ -240,7 +224,6 @@ async def test_place_details_marks_every_field_as_read_by_the_places_api() -> No
 
 @respx.mock
 async def test_listed_businesses_reads_names_and_review_counts() -> None:
-    """The review comparison asks only for id, name, rating and review count."""
     payload = {
         "places": [
             {
@@ -271,7 +254,6 @@ async def test_listed_businesses_reads_names_and_review_counts() -> None:
 
 @respx.mock
 async def test_search_businesses_reads_category_and_position() -> None:
-    """The identify search asks for few fields and keeps the German category and the position."""
     found = _place(
         "ChIJ-own",
         "Dachdeckerei Hollenbeck GmbH",
@@ -304,7 +286,6 @@ async def test_search_businesses_reads_category_and_position() -> None:
 
 @respx.mock
 async def test_search_businesses_without_results() -> None:
-    """No place found gives an empty list."""
     respx.post(places.SEARCH_TEXT_URL).mock(return_value=httpx.Response(200, json={}))
 
     assert await places.search_businesses("unbekannt.de", KEY) == []
@@ -312,7 +293,6 @@ async def test_search_businesses_without_results() -> None:
 
 @respx.mock
 async def test_search_prospects_reads_profile_gaps_and_the_next_page() -> None:
-    """One page of a customer search with the fields that show a neglected profile."""
     bare = _place("ChIJ-bare", "Dachdecker Ohne", businessStatus="OPERATIONAL")
     route = respx.post(places.SEARCH_TEXT_URL).mock(
         return_value=httpx.Response(
@@ -352,7 +332,6 @@ async def test_search_prospects_reads_profile_gaps_and_the_next_page() -> None:
 
 @respx.mock
 async def test_search_prospects_sends_the_page_token() -> None:
-    """A later page repeats the query with the token Google returned."""
     route = respx.post(places.SEARCH_TEXT_URL).mock(return_value=httpx.Response(200, json={}))
 
     page = await places.search_prospects("Dachdecker in Münster", KEY, page_token="seite-2")
@@ -362,7 +341,6 @@ async def test_search_prospects_sends_the_page_token() -> None:
 
 
 def test_every_request_has_the_price_of_its_tier_from_the_google_price_list() -> None:
-    """USD per 1,000 requests, first volume tier, price list updated 2026-10-28."""
     per_thousand = {
         places.PlacesSku.TEXT_SEARCH_IDS_ONLY: "0",
         places.PlacesSku.TEXT_SEARCH_ENTERPRISE: "35",
@@ -377,7 +355,6 @@ def test_every_request_has_the_price_of_its_tier_from_the_google_price_list() ->
 
 
 def test_the_tier_of_each_request_follows_its_field_mask() -> None:
-    """Reviews make a request Enterprise + Atmosphere, phone or website Enterprise, ids free."""
     assert "places.reviews" not in places.PROSPECT_FIELD_MASK
     assert "places.websiteUri" in places.PROSPECT_FIELD_MASK
     assert places.SEARCH_PROSPECTS_SKU is places.PlacesSku.TEXT_SEARCH_ENTERPRISE

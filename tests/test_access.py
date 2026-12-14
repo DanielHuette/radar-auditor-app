@@ -1,8 +1,3 @@
-"""Tests for the collector of the customer's own Google data.
-
-Context: Unit tests with respx for every Google API. | Input: Fixtures. | Output: Assertions.
-"""
-
 import json
 from datetime import UTC, date, datetime
 from urllib.parse import parse_qs

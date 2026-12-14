@@ -4,7 +4,7 @@ areas:
   weight: '56.179'
   checks:
   - id: a2
-    weight: '4.458'
+    weight: '4.060'
     name: Die Seite lädt am Handy schnell und ruhig
     why: Wer lange warten muss, springt ab. Google zählt Ladezeit, ein ruhiges Bild und schnelle Reaktion auf Eingaben zur Seitenerfahrung.
     provider: google
@@ -13,6 +13,7 @@ areas:
     measurement: pagespeed
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds:
       lcp_good_ms: 2500
       lcp_poor_ms: 4000
@@ -25,7 +26,7 @@ areas:
     customer_question: Lädt die Seite am Handy schnell, ohne zu springen, und reagiert sie sofort auf Eingaben?
     customer_impact: Jede Sekunde mehr kostet Anrufe, weil Besucher abspringen; Google stuft langsame Seiten zurück.
   - id: a4
-    weight: '4.458'
+    weight: '4.060'
     name: Google kann jede Seite aufnehmen
     why: 'Eine Seite kommt nur in die Google-Suche, wenn Google sie abrufen darf, sie sich ohne Fehler öffnet und nicht ausdrücklich „nicht aufnehmen“ verlangt. Sonst bringt sie keinen einzigen Kunden. Quelle: Google, Technische Anforderungen (developers.google.com/search/docs/essentials/technical).'
     provider: google
@@ -34,11 +35,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Darf Google jede Seite Ihrer Website abrufen und in die Suche aufnehmen?
     customer_impact: Eine Seite, die Google nicht abrufen darf, nicht fehlerfrei erhält oder mit „nicht aufnehmen“ oder dem Verweis auf eine andere Adresse versehen ist, erscheint nicht in der Suche und bringt keine Kunden.
   - id: a12
-    weight: '1.671'
+    weight: '1.522'
     name: Der Vorschautext ist nicht gesperrt
     why: Ein Sperrvermerk für den Vorschautext (nosnippet oder max-snippet:0) schließt die Seite als Quelle in Googles Übersichten und Antworten mit künstlicher Intelligenz aus.
     provider: google
@@ -47,11 +49,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Darf Google zu den Seiten einen Vorschautext zeigen?
     customer_impact: Seiten mit gesperrtem Vorschautext werden in Googles Antworten mit künstlicher Intelligenz nicht als Quelle genannt.
   - id: a11
-    weight: '1.671'
+    weight: '1.522'
     name: Googles künstliche Intelligenz (Gemini) darf die Inhalte verwenden
     why: Sperrt die robots.txt (die Besucherregeln der Website) den Abrufer Google-Extended, nutzt Gemini die Inhalte nicht. Die normale Google-Suche ist davon nicht betroffen.
     provider: google
@@ -60,11 +63,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Darf Gemini die Inhalte der Website verwenden?
     customer_impact: Bei einer Sperre taucht die Website in Gemini nicht als Quelle auf; die Google-Suche bleibt unberührt.
   - id: a13
-    weight: '1.671'
+    weight: '1.522'
     name: Google sieht dieselbe Seite wie Besucher
     why: "Zeigt eine Seite dem Googlebot (dem Abrufprogramm von Google) anderen Inhalt als Besuchern, gilt das bei Google als Täuschung (verschleiern, englisch „Cloaking“) und kann zum Ausschluss führen. Die Grenzwerte für den Textvergleich sind eine eigene Festlegung (keine Vorgabe des Anbieters)."
     provider: google
@@ -73,6 +77,7 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds:
       main_text_words: 100
       no_text_words: 10
@@ -81,7 +86,7 @@ areas:
     customer_question: Zeigt die Website Google und Besuchern denselben Inhalt?
     customer_impact: Unterschiedliche Inhalte für Google und Besucher können die Seite aus der Suche werfen.
   - id: a7
-    weight: '4.458'
+    weight: '4.060'
     name: Die Bilder sind beschrieben
     why: Die Bildbeschreibung sagt Suchmaschinen und Menschen mit Sehbehinderung, was ein Bild zeigt. Geprüft wird, bei wie vielen Inhaltsbildern sie vorhanden ist.
     provider: google
@@ -90,11 +95,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Haben die Bilder der Website eine Bildbeschreibung?
     customer_impact: Ohne Bildbeschreibung versteht Google nicht, was ein Bild zeigt, und zeigt es seltener.
   - id: b5
-    weight: '7.536'
+    weight: '6.861'
     name: Jede Seite ist über einen lesbaren Link erreichbar
     why: "Google folgt nur Verweisen, die als gewöhnlicher Link (im Seitencode ein Verweis mit Adresse) im Seitentext stehen. Menüs, die nur per Klick-Skript oder Schaltfläche öffnen, führt Google nicht. Eine Seite ohne solchen Link wird kaum gefunden."
     provider: google
@@ -103,11 +109,26 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Ist jede Seite über einen echten Link erreichbar?
     customer_impact: Seiten, auf die kein gewöhnlicher Link zeigt, findet Google nicht und zeigt sie nicht in der Suche.
+  - id: b23
+    weight: '1.671'
+    name: Die Firmenangaben stehen maschinenlesbar im Seitencode
+    why: Google liest Name, Anschrift, Telefon und Öffnungszeiten eines Betriebs aus maschinenlesbaren Angaben im Seitencode. Pflicht sind Name und Anschrift. Gemessen wird, ob eine Seite der Website solche Angaben mit Name und Anschrift enthält.
+    provider: google
+    kind: kriterium
+    source: https://developers.google.com/search/docs/appearance/structured-data/local-business
+    measurement: crawler
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds: {}
+    customer_question: Stehen Name und Anschrift Ihres Betriebs maschinenlesbar im Seitencode?
+    customer_impact: Ohne diese Angaben muss Google die Firmendaten aus dem Text erraten.
   - id: c4
-    weight: '1.313'
+    weight: '1.196'
     name: Die Suchwörter der Kunden stehen an den auffälligen Stellen
     why: Google erkennt das Thema einer Seite an Titel, Überschrift, Text, Bildbeschreibung und Linktext. Die Prüfung zeigt je Stelle, wo die Suchwörter vorkommen, und meldet Seiten ohne Titel oder mit gleichem Titel.
     provider: google
@@ -116,11 +137,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Stehen die Suchwörter der Kunden an den Stellen, die Google liest?
     customer_impact: Google findet nur, was auch dasteht; fehlen die Suchwörter, erscheint die Seite bei diesen Suchen nicht.
   - id: i1
-    weight: '1.671'
+    weight: '1.522'
     name: Verweise von anderen Websites im Vergleich zu den Wettbewerbern
     why: "Jeder Link von einer anderen Seite ist für Google eine Empfehlung. Quellen: Google, Wie Rankings funktionieren (developers.google.com/search/docs/appearance/ranking-systems-guide) und Google, Hilfe zum Unternehmensprofil (support.google.com/business/answer/7091)."
     provider: google
@@ -133,7 +155,7 @@ areas:
     customer_question: Verweisen so viele andere Websites auf den Betrieb wie auf die Wettbewerber?
     customer_impact: Links sind Empfehlungen; Google zählt sie.
   - id: f1
-    weight: '1.560'
+    weight: '1.421'
     name: Das Profil ist bestätigt
     why: Ohne bestätigtes Profil kann der Betrieb seine Angaben bei Google nicht selbst pflegen.
     provider: google
@@ -142,11 +164,12 @@ areas:
     measurement: places
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Hat der Betrieb sein Google-Profil in der Hand?
     customer_impact: Ohne Profil keine Karte; ohne Besitz kann jeder die Daten ändern.
   - id: f2
-    weight: '1.560'
+    weight: '1.421'
     name: Die Hauptkategorie ist gesetzt
     why: Die Hauptkategorie entscheidet, bei welchen Suchen der Betrieb auf der Karte erscheint.
     provider: google
@@ -155,11 +178,12 @@ areas:
     measurement: places
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Ist im Google-Profil eine Hauptkategorie gesetzt?
     customer_impact: Die Kategorie entscheidet, bei welchen Suchen der Betrieb auf der Karte erscheint.
   - id: f4
-    weight: '1.560'
+    weight: '1.421'
     name: Die Beschreibung ist vorhanden
     why: Die Beschreibung erklärt Kunden und Google, was der Betrieb anbietet.
     provider: google
@@ -168,11 +192,12 @@ areas:
     measurement: places
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Hat das Google-Profil eine Beschreibung?
     customer_impact: Ohne Beschreibung bleibt offen, wofür der Betrieb steht.
   - id: f5
-    weight: '1.560'
+    weight: '1.421'
     name: Die Leistungen sind eingetragen
     why: Eingetragene Leistungen zeigen Kunden und Google, was der Betrieb konkret macht.
     provider: google
@@ -181,11 +206,12 @@ areas:
     measurement: places
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Sind die Leistungen im Google-Profil eingetragen?
     customer_impact: Fehlen die Leistungen, wird der Betrieb bei Suchen nach einzelnen Leistungen seltener gezeigt.
   - id: f7
-    weight: '1.560'
+    weight: '1.421'
     name: Die Öffnungszeiten sind vollständig
     why: Kunden entscheiden danach, ob sie anrufen oder vorbeikommen. Sonderöffnungszeiten, etwa an Feiertagen, verhindern vergebliche Wege.
     provider: google
@@ -194,11 +220,12 @@ areas:
     measurement: places
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Sind die Öffnungszeiten vollständig eingetragen, soweit erkennbar auch für besondere Tage?
     customer_impact: Falsche oder fehlende Zeiten kosten Anrufe und Besuche.
   - id: f8
-    weight: '1.560'
+    weight: '1.421'
     name: Fotos sind vorhanden
     why: Fotos zeigen Kunden, was sie erwartet.
     provider: google
@@ -207,11 +234,12 @@ areas:
     measurement: places
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Hat das Google-Profil Fotos?
     customer_impact: Ohne Fotos wirkt der Eintrag leer und wird seltener angeklickt.
   - id: f13
-    weight: '1.560'
+    weight: '1.421'
     name: Die Merkmale sind eingetragen
     why: Merkmale wie Barrierefreiheit oder Zahlungsarten helfen Kunden bei der Entscheidung.
     provider: google
@@ -220,11 +248,12 @@ areas:
     measurement: places
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Sind Merkmale im Google-Profil eingetragen?
     customer_impact: Ohne Merkmale fehlen Kunden Angaben, die sie vor dem Besuch suchen.
   - id: g1
-    weight: '1.671'
+    weight: '1.522'
     name: Zahl der Rezensionen im Vergleich zu den Betrieben auf der Karte
     why: Kunden wählen den mit mehr Bewertungen, auch wenn die eigene Arbeit besser ist.
     provider: google
@@ -233,11 +262,12 @@ areas:
     measurement: places
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Hat der Betrieb mehr oder weniger Bewertungen als die Wettbewerber?
     customer_impact: Kunden wählen den mit mehr Bewertungen, Google auch.
   - id: g2
-    weight: '1.671'
+    weight: '1.522'
     name: Durchschnittsbewertung im Vergleich zu den Betrieben auf der Karte
     why: Kunden vergleichen Sterne. Wer unter dem Mittel der Betriebe auf der Karte liegt, wird häufiger aussortiert.
     provider: google
@@ -246,13 +276,14 @@ areas:
     measurement: places
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds:
 
       partial_margin_stars: 0.3
     customer_question: Liegt die Durchschnittsbewertung mindestens auf dem Niveau der Betriebe auf der Karte?
     customer_impact: Schlechtere Sterne als bei den Wettbewerbern kosten Anfragen.
   - id: j1
-    weight: '1.671'
+    weight: '1.522'
     name: Platz bei den wichtigsten Suchen im eigenen Ort
     why: Die obersten Plätze bekommen die meisten Klicks, ab Seite 2 fast niemand mehr.
     provider: google
@@ -268,7 +299,7 @@ areas:
     customer_question: Auf welchem Platz steht der Betrieb für die wichtigsten Suchen?
     customer_impact: Die obersten Plätze bekommen die meisten Klicks, ab Seite 2 fast niemand mehr.
   - id: j2
-    weight: '1.671'
+    weight: '1.522'
     name: Unter den drei Betrieben auf der Karte
     why: Die Karte steht über allen Ergebnissen; wer dort fehlt, wird am Handy kaum gesehen.
     provider: google
@@ -296,7 +327,7 @@ areas:
     customer_question: Wo im Umkreis ist der Betrieb auf der Karte sichtbar und wo nicht?
     customer_impact: Zeigt, aus welchen Stadtteilen keine Kunden kommen können.
   - id: j4
-    weight: '1.671'
+    weight: '1.522'
     name: Platz 1 bei der Suche nach dem eigenen Namen
     why: Wer nach dem Betrieb sucht, hat sich fast entschieden; da darf nichts dazwischenstehen.
     provider: google
@@ -309,7 +340,7 @@ areas:
     customer_question: Findet man den Betrieb, wenn man seinen Namen sucht?
     customer_impact: Wer nach dem Betrieb sucht, hat sich fast entschieden; da darf nichts dazwischen stehen.
   - id: j5
-    weight: '1.671'
+    weight: '1.522'
     name: Anzahl der Suchen, bei denen der Betrieb gefunden wird
     why: Jede Suche ist eine Tür zum Betrieb; mehr Türen bringen mehr Kunden.
     provider: google
@@ -322,7 +353,7 @@ areas:
     customer_question: Für wie viele Suchen wird der Betrieb überhaupt gefunden?
     customer_impact: Mehr Begriffe, mehr Türen.
   - id: j6
-    weight: '1.671'
+    weight: '1.522'
     name: Genannt in Googles Antwort mit künstlicher Intelligenz
     why: Diese Antwort steht ganz oben und verdrängt die normalen Ergebnisse.
     provider: google
@@ -334,8 +365,36 @@ areas:
     thresholds: {}
     customer_question: Nennt Googles Antwort mit künstlicher Intelligenz den Betrieb?
     customer_impact: Diese Antwort steht ganz oben und verdrängt die normalen Ergebnisse.
-  - id: j8
+  - id: k8
     weight: '1.671'
+    name: Genannt, wenn Kunden Gemini nach einem Betrieb fragen
+    why: Viele Handys haben Gemini als Assistenten von Google eingebaut. Die Prüfung stellt Gemini die Empfehlungsfragen der Kunden und zählt, wie oft der Betrieb genannt wird.
+    provider: google
+    kind: ergebnis
+    source: ''
+    measurement: assistants
+    requires_paid: false
+    requires_access: false
+    thresholds:
+      pass_share: 0.5
+    customer_question: Nennt Gemini den Betrieb, wenn Kunden nach einer Empfehlung fragen?
+    customer_impact: Wer in Gemini nicht genannt wird, fehlt bei allen Kunden, die ihr Handy fragen.
+  - id: k9
+    weight: '1.671'
+    name: Genannt, wenn Kunden Gemini ihr Problem beschreiben
+    why: Hier entstehen Aufträge, bevor der Kunde einen Namen kennt. Die Prüfung beschreibt Gemini das Anliegen der Kunden und zählt, wie oft der Betrieb genannt wird.
+    provider: google
+    kind: ergebnis
+    source: ''
+    measurement: assistants
+    requires_paid: false
+    requires_access: false
+    thresholds:
+      pass_share: 0.2
+    customer_question: Nennt Gemini den Betrieb, wenn Kunden ihr Problem beschreiben?
+    customer_impact: Hier entstehen Aufträge, bevor der Kunde überhaupt einen Namen kennt.
+  - id: j8
+    weight: '1.522'
     name: Eigene Bilder in der Google-Bildersuche
     why: Für Handwerk und Gastronomie ein eigener Weg, über den Kunden kommen.
     provider: google
@@ -348,7 +407,7 @@ areas:
     customer_question: Erscheinen die Bilder des Betriebs bei Google Bilder?
     customer_impact: Für Handwerk und Gastronomie ein eigener Kundenweg.
   - id: c12
-    weight: '1.313'
+    weight: '1.196'
     name: Suchbegriffe, bei denen der Wettbewerber gefunden wird und der eigene Betrieb nicht
     why: Das ist die Liste der Aufträge, die heute bei anderen landen.
     provider: google
@@ -361,7 +420,7 @@ areas:
     customer_question: Für welche Begriffe wird der Wettbewerber gefunden und der eigene Betrieb nicht?
     customer_impact: Das ist die Liste der Aufträge, die heute woanders landen.
   - id: j9
-    weight: '1.671'
+    weight: '1.522'
     name: Entwicklung über die Zeit
     why: Zeigt Monat für Monat, ob die Arbeit wirkt.
     provider: google
@@ -372,7 +431,7 @@ areas:
     requires_access: false
     thresholds: {}
     customer_question: "Steigt die Sichtbarkeit von Monat zu Monat?"
-    customer_impact: "Zeigt, ob die laufende Betreuung wirkt."
+    customer_impact: "Zeigt, ob die SEO-Betreuung wirkt."
   - id: m1
     weight: '0.000'
     name: Anrufe, Routen und Aufrufe aus dem Google-Profil
@@ -404,7 +463,7 @@ areas:
   weight: '29.214'
   checks:
   - id: a14
-    weight: '1.623'
+    weight: '1.353'
     name: Bing kann jede Seite aufnehmen
     why: Bing nimmt nur Seiten auf, die der Bingbot (das Abrufprogramm von Bing) abrufen darf, die ohne Fehler öffnen und nicht „nicht aufnehmen“ verlangen.
     provider: bing
@@ -413,11 +472,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Darf Bing jede Seite der Website abrufen und aufnehmen?
     customer_impact: Seiten, die Bing nicht aufnimmt, erscheinen weder bei Bing noch in Copilot.
   - id: b10
-    weight: '1.623'
+    weight: '1.353'
     name: Keine Sperrvermerke für Copilot
     why: "Vermerke im Seitencode, die das Zwischenspeichern (noarchive, nocache) oder das Zeigen von Textauszügen (nosnippet) verbieten, schränken ein, ob und wie Copilot Inhalte der Seite in Antworten verwenden darf."
     provider: bing
@@ -426,11 +486,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Verbietet die Website Copilot, ihre Inhalte zu zitieren?
     customer_impact: Gesperrte Seiten werden in Antworten von Copilot nicht oder nur eingeschränkt genannt.
   - id: b11
-    weight: '1.623'
+    weight: '1.353'
     name: Das Seitenverzeichnis (Sitemap) ist vorhanden und sauber
     why: Das Seitenverzeichnis listet die Adressen, die Bing aufnehmen soll. Es soll nur Seiten ohne Fehler und ohne Weiterleitung enthalten, nur die Hauptadresse jeder Seite und das Datum der letzten Änderung.
     provider: bing
@@ -439,11 +500,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Gibt es ein vollständiges, sauberes Seitenverzeichnis?
     customer_impact: Ein fehlendes oder fehlerhaftes Verzeichnis lässt Bing Seiten spät oder gar nicht finden.
   - id: b12
-    weight: '1.623'
+    weight: '1.353'
     name: Der Meldedienst IndexNow ist eingerichtet
     why: Über IndexNow melden Websites neue und geänderte Seiten sofort an Bing. Gewertet wird nur, was sich von außen sicher erkennen lässt.
     provider: bing
@@ -452,11 +514,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Meldet die Website Änderungen automatisch an Bing?
     customer_impact: Ohne Meldung erfährt Bing von Änderungen erst beim nächsten Besuch.
   - id: b13
-    weight: '1.623'
+    weight: '1.353'
     name: Links sind lesbar und beschriftet
     why: Bing folgt gewöhnlichen Links und liest deren Beschriftung, um das Thema der Zielseite zu verstehen. Bei Bildlinks zählt die Bildbeschreibung.
     provider: bing
@@ -465,11 +528,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Sind die Links der Website lesbar und beschriftet?
     customer_impact: Links ohne Beschriftung sagen Bing nichts über die Zielseite.
   - id: b14
-    weight: '1.623'
+    weight: '1.353'
     name: Keine doppelten Adressen
     why: "Ist derselbe Inhalt unter mehreren Adressen erreichbar (mit und ohne www, mit http und https, mit und ohne Schrägstrich) und nicht weitergeleitet, weiß Bing nicht, welche gilt. Dauerhafte Umzüge gehören mit einer Weiterleitung (Status 301, „dauerhaft verschoben“) angezeigt."
     provider: bing
@@ -478,11 +542,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Ist jede Seite nur unter einer Adresse erreichbar?
     customer_impact: Doppelte Adressen teilen die Kraft einer Seite auf und verwirren Bing.
   - id: b15
-    weight: '1.623'
+    weight: '1.353'
     name: Der Inhalt ist ohne Skripte lesbar
     why: Wichtiger Text soll schon im ausgelieferten Seitentext stehen und nicht erst nach dem Laden von Skripten erscheinen.
     provider: bing
@@ -491,11 +556,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Steht der wichtige Text direkt im Seitentext?
     customer_impact: Was erst durch Skripte erscheint, wird von Suchmaschinen leicht übersehen.
   - id: b3
-    weight: '1.623'
+    weight: '1.353'
     name: Seitentitel und Vorschautext sind je Seite vorhanden und nicht doppelt
     why: Titel und Vorschautext sind das, was Kunden im Suchergebnis lesen. Jede Seite braucht eigene Texte.
     provider: bing
@@ -504,11 +570,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Hat jede Seite einen eigenen Titel und Vorschautext?
     customer_impact: Fehlende oder doppelte Texte machen Treffer unklar und bringen weniger Klicks.
   - id: b4
-    weight: '1.623'
+    weight: '1.353'
     name: Die Überschriften sind logisch gegliedert
     why: Eine Hauptüberschrift je Seite und Überschriften ohne übersprungene Ebene zeigen, worum es auf der Seite geht.
     provider: bing
@@ -517,11 +584,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Sind die Überschriften jeder Seite logisch gegliedert?
     customer_impact: Eine unklare Gliederung erschwert es Bing, den Inhalt einzuordnen.
   - id: b16
-    weight: '1.623'
+    weight: '1.353'
     name: Bilder sind beschrieben und sprechend benannt
     why: Bildbeschreibung und ein sprechender Dateiname sagen Bing, was ein Bild zeigt.
     provider: bing
@@ -530,11 +598,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Haben die Bilder eine Beschreibung und einen sprechenden Dateinamen?
     customer_impact: Ohne beides bleibt der Inhalt der Bilder für Bing unklar.
   - id: b17
-    weight: '1.623'
+    weight: '1.353'
     name: Jede Seite behandelt ein Thema
     why: Titel, Hauptüberschrift und Text sollen dasselbe Hauptthema nennen.
     provider: bing
@@ -543,11 +612,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Nennen Titel, Hauptüberschrift und Text dasselbe Thema?
     customer_impact: Seiten ohne klares Thema werden bei Suchen seltener gezeigt.
   - id: b18
-    weight: '1.623'
+    weight: '1.353'
     name: Wichtiges steht oben
     why: Leistung und Ort sollen in der Hauptüberschrift oder im ersten Textabschnitt stehen.
     provider: bing
@@ -556,11 +626,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Stehen Leistung und Ort gleich am Seitenanfang?
     customer_impact: Was erst weit unten steht, gewichtet Bing geringer.
   - id: b19
-    weight: '1.623'
+    weight: '1.353'
     name: Die Inhalte sind aktuell
     why: Gewertet werden nur das Änderungsdatum der Seite und die Angabe im Seitenverzeichnis. Fehlen sie, bleibt die Prüfung ungemessen.
     provider: bing
@@ -569,11 +640,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Zeigen die Änderungsdaten der Seiten, dass die Inhalte gepflegt werden?
     customer_impact: Veraltete Inhalte werden seltener gezeigt.
   - id: b20
-    weight: '1.623'
+    weight: '1.353'
     name: Angaben im Seitencode stimmen mit dem sichtbaren Text überein
     why: Maschinenlesbare Angaben, etwa zu Adresse und Öffnungszeiten, müssen mit dem sichtbaren Text übereinstimmen. Gibt es keine solchen Angaben, ist das kein Mangel.
     provider: bing
@@ -582,11 +654,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Stimmen die maschinenlesbaren Angaben mit dem sichtbaren Text überein?
     customer_impact: Widersprüche machen die Angaben für Bing unzuverlässig.
   - id: b21
-    weight: '1.623'
+    weight: '1.353'
     name: Der Firmenname ist einheitlich geschrieben
     why: Titel, Fußzeile und Seitencode sollen den Firmennamen so schreiben, wie er im Impressum steht.
     provider: bing
@@ -595,11 +668,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Ist der Firmenname überall gleich geschrieben?
     customer_impact: Verschiedene Schreibweisen erschweren es, den Betrieb eindeutig zu erkennen.
   - id: b22
-    weight: '1.623'
+    weight: '1.353'
     name: Bing sieht dieselbe Seite wie Besucher
     why: "Zeigt eine Seite dem Bingbot (dem Abrufprogramm von Bing) anderen Inhalt als Besuchern, gilt das als Täuschung. Die Grenzwerte für den Textvergleich sind eine eigene Festlegung (keine Vorgabe des Anbieters)."
     provider: bing
@@ -608,6 +682,7 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds:
       main_text_words: 100
       no_text_words: 10
@@ -615,8 +690,37 @@ areas:
       min_overlap: 0.5
     customer_question: Zeigt die Website Bing und Besuchern denselben Inhalt?
     customer_impact: Unterschiedliche Inhalte können zum Ausschluss aus Bing führen.
-  - id: j7
+  - id: b24
+    weight: '0.000'
+    name: Ein Wegweiser für KI-Assistenten (llms.txt) liegt bereit
+    why: Die Datei llms.txt fasst in Kurzform zusammen, wer der Betrieb ist und welche Seiten wichtig sind. Sie ist ein offener Vorschlag; kein großer Anbieter hat bestätigt, dass er sie auswertet. Deshalb zählt sie nicht in die Note.
+    provider: bing
+    kind: info
+    source: ''
+    measurement: crawler
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds: {}
+    customer_question: Liegt auf der Website ein Wegweiser für KI-Assistenten (llms.txt)?
+    customer_impact: Ohne Wegweiser müssen KI-Assistenten selbst herausfinden, welche Seiten wichtig sind.
+  - id: b25
     weight: '1.623'
+    name: Häufige Kundenfragen stehen als Frage und Antwort auf der Website
+    why: KI-Assistenten und Suchmaschinen übernehmen am liebsten Stellen, die eine Kundenfrage direkt beantworten. Gemessen wird, ob mindestens eine Seite mehrere Fragen als Überschrift oder als maschinenlesbare Frage-Antwort-Angaben (FAQPage) enthält. Die Mindestzahl ist eine eigene Festlegung.
+    provider: bing
+    kind: kriterium
+    source: https://www.bing.com/webmasters/help/webmaster-guidelines-30fba23a
+    measurement: crawler
+    requires_paid: false
+    requires_access: false
+    quick_check: true
+    thresholds:
+      questions_per_page: 3
+    customer_question: Beantwortet die Website die häufigen Fragen der Kunden als Frage und Antwort?
+    customer_impact: Ohne klare Antworten zitieren KI-Assistenten lieber die Seiten der Wettbewerber.
+  - id: j7
+    weight: '1.353'
     name: Gefunden bei Bing
     why: Bing liefert Ergebnisse für den Assistenten von Microsoft und für die Suche in ChatGPT.
     provider: bing
@@ -630,7 +734,7 @@ areas:
     customer_question: Wird der Betrieb auch bei Bing gefunden?
     customer_impact: Bing speist Copilot und ChatGPT-Suche.
   - id: h2
-    weight: '1.623'
+    weight: '1.344'
     name: Eintrag bei Bing
     why: Dort suchen Windows-Nutzer und der Assistent von Microsoft.
     provider: bing
@@ -642,6 +746,34 @@ areas:
     thresholds: {}
     customer_question: Findet man den Betrieb bei Bing?
     customer_impact: Windows-Nutzer und der Assistent von Microsoft suchen hier.
+  - id: k10
+    weight: '1.623'
+    name: Genannt, wenn Kunden Copilot nach einem Betrieb fragen
+    why: Copilot ist in Windows, Edge und Bing eingebaut. Die Prüfung stellt Copilot über die Bing-Suche die Empfehlungsfragen der Kunden, zählt, wie oft der Betrieb genannt wird, und an welcher Stelle er unter den Wettbewerbern steht.
+    provider: bing
+    kind: ergebnis
+    source: ''
+    measurement: assistants
+    requires_paid: false
+    requires_access: false
+    thresholds:
+      pass_share: 0.5
+    customer_question: Nennt Copilot den Betrieb, wenn Kunden nach einer Empfehlung fragen, und an welcher Stelle?
+    customer_impact: Wer in Copilot nicht genannt wird, fehlt bei allen Kunden, die am Windows-Rechner fragen.
+  - id: k11
+    weight: '1.623'
+    name: Genannt, wenn Kunden Copilot ihr Problem beschreiben
+    why: Hier entstehen Aufträge, bevor der Kunde einen Namen kennt. Die Prüfung beschreibt Copilot über die Bing-Suche das Anliegen der Kunden, zählt, wie oft der Betrieb genannt wird, und an welcher Stelle.
+    provider: bing
+    kind: ergebnis
+    source: ''
+    measurement: assistants
+    requires_paid: false
+    requires_access: false
+    thresholds:
+      pass_share: 0.2
+    customer_question: Nennt Copilot den Betrieb, wenn Kunden ihr Problem beschreiben?
+    customer_impact: Hier entstehen Aufträge, bevor der Kunde überhaupt einen Namen kennt.
 - id: apple
   name: Apple
   weight: '1.623'
@@ -664,7 +796,7 @@ areas:
   weight: '6.492'
   checks:
   - id: a15
-    weight: '3.246'
+    weight: '1.623'
     name: Die ChatGPT-Suche darf die Website lesen
     why: OpenAI ruft Seiten für die ChatGPT-Suche mit OAI-SearchBot ab. Sperrt die robots.txt diesen Abrufer, taucht die Website dort nicht auf. Das Training (GPTBot) und Abrufe auf Wunsch eines Nutzers (ChatGPT-User) zählen hier nicht. Änderungen wirken laut OpenAI nach etwa 24 Stunden.
     provider: openai
@@ -673,11 +805,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: "Erlaubt die robots.txt dem Abrufprogramm der ChatGPT-Suche (OAI-SearchBot) das Lesen der Website?"
     customer_impact: Ein gesperrter OAI-SearchBot lässt den Betrieb in der ChatGPT-Suche aus.
   - id: a16
-    weight: '3.246'
+    weight: '1.623'
     name: Die Firewall lässt die ChatGPT-Suche durch
     why: Auch bei erlaubter robots.txt blockieren manche Firewalls (Schutzdienste) den Abrufer. Geprüft wird ein Abruf der Startseite mit der Kennung OAI-SearchBot im Vergleich zu einem normalen Besuch.
     provider: openai
@@ -686,41 +819,57 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Kommt OAI-SearchBot an der Firewall der Website vorbei?
     customer_impact: Eine blockierende Firewall sperrt die ChatGPT-Suche aus, obwohl die robots.txt es erlaubt.
   - id: k1
-    weight: '0.000'
+    weight: '1.623'
     name: Genannt, wenn Kunden ChatGPT nach einem Betrieb fragen
     why: Immer mehr Kunden fragen zuerst ChatGPT statt Google. Die Prüfung stellt ChatGPT die Empfehlungsfragen der Kunden und zählt, wie oft der Betrieb genannt wird.
     provider: openai
-    kind: info
+    kind: ergebnis
     source: ''
     measurement: assistants
     requires_paid: false
     requires_access: false
-    thresholds: {}
+    thresholds:
+      pass_share: 0.5
     customer_question: Nennt ChatGPT den Betrieb, wenn Kunden nach einer Empfehlung fragen?
     customer_impact: Immer mehr Kunden fragen zuerst eine künstliche Intelligenz statt Google.
   - id: k2
-    weight: '0.000'
+    weight: '1.623'
     name: Genannt, wenn Kunden ChatGPT ihr Problem beschreiben
     why: Hier entstehen Aufträge, bevor der Kunde einen Namen kennt. Die Prüfung beschreibt ChatGPT das Anliegen der Kunden und zählt, wie oft der Betrieb genannt wird.
     provider: openai
-    kind: info
+    kind: ergebnis
     source: ''
     measurement: assistants
     requires_paid: false
     requires_access: false
-    thresholds: {}
+    thresholds:
+      pass_share: 0.2
     customer_question: Nennt ChatGPT den Betrieb, wenn Kunden ihr Problem beschreiben?
     customer_impact: Hier entstehen die Aufträge, bevor der Kunde einen Namen kennt.
+  - id: m3
+    weight: '0.000'
+    name: Profil im ChatGPT Business Hub übernommen und bestätigt
+    why: Seit dem 10.11.2026 können Betriebe ihr Profil in ChatGPT übernehmen und Kategorie, Beschreibung, Kontakt, Logo und Öffnungszeiten selbst pflegen. Nach der Ausweisprüfung über Persona trägt das Profil einen blauen Haken, und der Betrieb sieht, wie oft ChatGPT ihn nennt. Laut OpenAI können lokale Betriebe derzeit nur bestehende Einträge in den USA übernehmen; deshalb zählt der Punkt noch nicht in die Note.
+    provider: openai
+    kind: ergebnis
+    source: ''
+    measurement: access
+    requires_paid: false
+    requires_access: true
+    thresholds: {}
+    customer_question: Hat der Betrieb sein Profil in ChatGPT übernommen und bestätigt?
+    customer_impact: Ein übernommenes Profil sorgt dafür, dass ChatGPT richtige Angaben zum Betrieb zeigt; eine Nennung garantiert es nicht.
 - id: anthropic
   name: Claude
   weight: '6.492'
   checks:
   - id: a17
-    weight: '3.246'
+    weight: '1.623'
     name: Claude darf die Website lesen
     why: Anthropic ruft Seiten für Antworten mit Claude-SearchBot und Claude-User ab. Die Prüfung nennt je Kennung, ob die robots.txt sie sperrt. ClaudeBot (Training) zählt nicht.
     provider: anthropic
@@ -729,11 +878,12 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Erlaubt die robots.txt den Abrufern Claude-SearchBot und Claude-User das Lesen der Website?
     customer_impact: Gesperrte Abrufer lassen den Betrieb in Antworten von Claude aus.
   - id: a18
-    weight: '3.246'
+    weight: '1.623'
     name: Die Firewall lässt Claude durch
     why: Auch bei erlaubter robots.txt blockieren manche Firewalls (Schutzdienste) den Abrufer. Geprüft wird ein Abruf der Startseite mit der Kennung Claude-SearchBot im Vergleich zu einem normalen Besuch.
     provider: anthropic
@@ -742,33 +892,36 @@ areas:
     measurement: crawler
     requires_paid: false
     requires_access: false
+    quick_check: true
     thresholds: {}
     customer_question: Kommt Claude-SearchBot an der Firewall der Website vorbei?
     customer_impact: Eine blockierende Firewall sperrt Claude aus, obwohl die robots.txt es erlaubt.
   - id: k6
-    weight: '0.000'
+    weight: '1.623'
     name: Genannt, wenn Kunden Claude nach einem Betrieb fragen
     why: Immer mehr Kunden fragen zuerst einen Assistenten mit künstlicher Intelligenz. Die Prüfung stellt Claude die Empfehlungsfragen der Kunden und zählt, wie oft der Betrieb genannt wird.
     provider: anthropic
-    kind: info
+    kind: ergebnis
     source: ''
     measurement: assistants
     requires_paid: false
     requires_access: false
-    thresholds: {}
+    thresholds:
+      pass_share: 0.5
     customer_question: Nennt Claude den Betrieb, wenn Kunden nach einer Empfehlung fragen?
     customer_impact: Wer in Claude nicht genannt wird, fehlt bei allen Kunden, die dort suchen.
   - id: k7
-    weight: '0.000'
+    weight: '1.623'
     name: Genannt, wenn Kunden Claude ihr Problem beschreiben
     why: Hier entstehen Aufträge, bevor der Kunde einen Namen kennt. Die Prüfung beschreibt Claude das Anliegen der Kunden und zählt, wie oft der Betrieb genannt wird.
     provider: anthropic
-    kind: info
+    kind: ergebnis
     source: ''
     measurement: assistants
     requires_paid: false
     requires_access: false
-    thresholds: {}
+    thresholds:
+      pass_share: 0.2
     customer_question: Nennt Claude den Betrieb, wenn Kunden ihr Problem beschreiben?
     customer_impact: Hier entstehen Aufträge, bevor der Kunde überhaupt einen Namen kennt.
 - id: ads

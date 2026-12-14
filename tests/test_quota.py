@@ -1,12 +1,8 @@
-"""Tests for the source gate.
-
-Context: Unit tests with an in-memory quota counter. | Input: SourcesSettings. | Output: Assertions.
-"""
-
 from decimal import Decimal
 from uuid import UUID, uuid4
 
 import pytest
+from pydantic import ValidationError
 
 from radarauditor.collectors.quota import SourceGate
 from radarauditor.db.app_settings import Source, SourcesSettings
@@ -20,15 +16,11 @@ from radarauditor.errors import (
 
 
 class Counter:
-    """Allows a fixed number of uses per source and records every call."""
-
     def __init__(self, allowed: int) -> None:
-        """Start with the number of allowed uses."""
         self.allowed = allowed
         self.calls: list[tuple[str, int]] = []
 
     def consume(self, source: str, cap: int) -> bool:
-        """Count one use."""
         self.calls.append((source, cap))
         return len(self.calls) <= self.allowed
 
@@ -100,17 +92,13 @@ def test_counter_errors_propagate() -> None:
 
 
 class Ledger:
-    """Monthly spend in memory that counts how often it was read."""
-
     def __init__(self, spent: Decimal) -> None:
-        """Start with the spend of the month so far."""
         self.spent = spent
         self.reads = 0
         self.added: list[tuple[str, Decimal]] = []
         self.audited: list[tuple[UUID, str, str, int, Decimal, int, int]] = []
 
     def month_source_cost(self, source: str) -> Decimal:
-        """Return the month's spend."""
         self.reads += 1
         return self.spent
 
@@ -128,7 +116,6 @@ class Ledger:
         self.audited.append((audit_id, source, service, calls, cost, tokens_in, tokens_out))
 
     def add_source_cost(self, source: str, cost: Decimal) -> Decimal:
-        """Add one request's cost and return the month's spend."""
         self.added.append((source, cost))
         self.spent += cost
         return self.spent
@@ -250,3 +237,87 @@ def test_remaining_cost_is_unknown_without_a_cap_or_a_ledger() -> None:
 
     assert uncapped.remaining_cost(Source.GOOGLE_SEARCH) is None
     assert unledgered.remaining_cost(Source.DATAFORSEO) is None
+
+
+class SourceLedger(Ledger):
+    def __init__(self, spent: dict[str, Decimal]) -> None:
+        super().__init__(Decimal(0))
+        self.by_source = dict(spent)
+
+    def month_source_cost(self, source: str) -> Decimal:
+        self.reads += 1
+        return self.by_source.get(source, Decimal(0))
+
+    def add_source_cost(self, source: str, cost: Decimal) -> Decimal:
+        self.added.append((source, cost))
+        self.by_source[source] = self.by_source.get(source, Decimal(0)) + cost
+        return self.by_source[source]
+
+
+def _total_capped(cap: str) -> SourcesSettings:
+    return SourcesSettings.model_validate({"total_monthly_cost_cap_eur": cap})
+
+
+SPENT = {"dataforseo": Decimal(30), "apify": Decimal(15), "places": Decimal("4.99")}
+
+
+def test_the_common_cap_lets_requests_through_below_it() -> None:
+    gate = SourceGate(_total_capped("50"), Counter(allowed=10).consume, SourceLedger(SPENT))
+
+    gate.acquire(Source.GOOGLE_SEARCH)
+
+    assert gate.cost_capped == frozenset()
+
+
+def test_the_common_cap_stops_every_audit_source_at_the_sum_of_the_month() -> None:
+    ledger = SourceLedger({**SPENT, "places": Decimal(5)})
+    counter = Counter(allowed=10)
+    gate = SourceGate(_total_capped("50"), counter.consume, ledger)
+
+    with pytest.raises(MonthlyCostCapReachedError, match="common monthly cost cap of 50 EUR"):
+        gate.acquire(Source.GOOGLE_SEARCH)
+    assert counter.calls == []
+    assert gate.cost_capped == {Source.GOOGLE_SEARCH}
+
+
+def test_a_recorded_cost_counts_towards_the_common_cap() -> None:
+    ledger = SourceLedger(SPENT)
+    gate = SourceGate(_total_capped("50"), Counter(allowed=10).consume, ledger)
+    gate.acquire(Source.DATAFORSEO)
+
+    gate.record_cost(Source.DATAFORSEO, Decimal("0.01"), service="serp")
+
+    assert gate.try_acquire(Source.APIFY) is False
+
+
+@pytest.mark.parametrize("source", [Source.CLAUDE, Source.PROSPECT_SEARCH])
+def test_claude_and_the_customer_search_are_outside_the_common_cap(source: Source) -> None:
+    gate = SourceGate(_total_capped("1"), Counter(allowed=10).consume, SourceLedger(SPENT))
+
+    gate.acquire(source)
+
+    assert gate.cost_capped == frozenset()
+
+
+def test_without_a_common_cap_the_other_sources_are_not_read() -> None:
+    ledger = SourceLedger(SPENT)
+    gate = SourceGate(SourcesSettings(), Counter(allowed=10).consume, ledger)
+
+    gate.acquire(Source.GOOGLE_SEARCH)
+
+    assert ledger.reads == 0
+
+
+def test_the_common_cap_is_kept_beside_the_sources() -> None:
+    settings = SourcesSettings.model_validate(
+        {"total_monthly_cost_cap_eur": "80", "dataforseo": {"enabled": False, "daily_cap": 5}}
+    )
+
+    assert settings.total_monthly_cost_cap_eur == Decimal(80)
+    assert settings.dataforseo.enabled is False
+    assert SourcesSettings().total_monthly_cost_cap_eur is None
+
+
+def test_a_negative_common_cap_is_refused() -> None:
+    with pytest.raises(ValidationError):
+        SourcesSettings.model_validate({"total_monthly_cost_cap_eur": "-1"})

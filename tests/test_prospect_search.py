@@ -1,9 +1,3 @@
-"""Tests for running one customer search in the worker.
-
-Context: Repositories and the Places page reader are doubles; nothing reaches Google or Supabase.
-| Input: A claimed search. | Output: Assertions on what is stored.
-"""
-
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import MagicMock, call
@@ -53,17 +47,13 @@ def _place(name: str, **changes: object) -> ProspectPlace:
 
 
 class Pages:
-    """Answers the page reader with prepared pages and records each call."""
-
     def __init__(self, *pages: ProspectPage | Exception) -> None:
-        """Keep the pages to answer with, in order."""
         self._pages = list(pages)
         self.calls: list[tuple[str, str | None]] = []
 
     async def __call__(
         self, phrase: str, api_key: SecretStr, page_token: str | None = None
     ) -> ProspectPage:
-        """Answer the next prepared page or raise the prepared error."""
         self.calls.append((phrase, page_token))
         page = self._pages.pop(0)
         if isinstance(page, Exception):

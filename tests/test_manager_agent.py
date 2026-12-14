@@ -246,12 +246,12 @@ def test_on_windows_only_the_process_itself_is_killed(monkeypatch: pytest.Monkey
 
 
 def test_the_claude_login_is_handed_on_under_a_name_the_bash_tool_keeps() -> None:
-    assert manager_agent.claude_login_environment({"CLAUDE_CODE_OAUTH_TOKEN": "secret"}) == {
-        "RADAR_CLAUDE_OAUTH_TOKEN": "secret"
+    assert manager_agent.claude_login_environment({"ANTHROPIC_API_KEY": "secret"}) == {
+        "RADAR_ANTHROPIC_API_KEY": "secret"
     }
 
 
-@pytest.mark.parametrize("environment", [{}, {"CLAUDE_CODE_OAUTH_TOKEN": ""}])
+@pytest.mark.parametrize("environment", [{}, {"ANTHROPIC_API_KEY": ""}])
 def test_without_a_claude_login_nothing_is_handed_on(environment: dict[str, str]) -> None:
     assert manager_agent.claude_login_environment(environment) == {}
 
@@ -259,41 +259,41 @@ def test_without_a_claude_login_nothing_is_handed_on(environment: dict[str, str]
 def test_restoring_the_login_sets_the_variable_claude_code_reads(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN", raising=False)
-    monkeypatch.setenv("RADAR_CLAUDE_OAUTH_TOKEN", "secret")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("RADAR_ANTHROPIC_API_KEY", "secret")
 
     manager_agent.restore_claude_login()
 
-    assert os.environ["CLAUDE_CODE_OAUTH_TOKEN"] == "secret"
+    assert os.environ["ANTHROPIC_API_KEY"] == "secret"
 
 
 def test_restoring_the_login_keeps_a_variable_that_is_already_set(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "own")
-    monkeypatch.setenv("RADAR_CLAUDE_OAUTH_TOKEN", "alias")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "own")
+    monkeypatch.setenv("RADAR_ANTHROPIC_API_KEY", "alias")
 
     manager_agent.restore_claude_login()
 
-    assert os.environ["CLAUDE_CODE_OAUTH_TOKEN"] == "own"
+    assert os.environ["ANTHROPIC_API_KEY"] == "own"
 
 
 def test_restoring_the_login_without_an_alias_sets_nothing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN", raising=False)
-    monkeypatch.delenv("RADAR_CLAUDE_OAUTH_TOKEN", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("RADAR_ANTHROPIC_API_KEY", raising=False)
 
     manager_agent.restore_claude_login()
 
-    assert "CLAUDE_CODE_OAUTH_TOKEN" not in os.environ
+    assert "ANTHROPIC_API_KEY" not in os.environ
 
 
 async def test_a_run_gives_the_agent_the_login_under_the_alias(
     settings: Settings, spawn: Spawner, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "secret")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "secret")
 
     await manager_agent.run_manager_agent(AUDIT, settings)
 
-    assert spawn.kwargs["env"]["RADAR_CLAUDE_OAUTH_TOKEN"] == "secret"
+    assert spawn.kwargs["env"]["RADAR_ANTHROPIC_API_KEY"] == "secret"

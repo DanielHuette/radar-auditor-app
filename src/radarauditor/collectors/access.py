@@ -1,12 +1,3 @@
-"""Read the customer's own Google data: profile performance, Search Console, Analytics, reviews.
-
-Context: Runs only for audits with customer access, with an access token of the operator's Google
-account that the customer added to its profile and Search Console property. Every source is
-optional: a missing identifier or a failing call adds a note and leaves its fields empty.
-Input: Access token, CustomerAccess, reference date.
-Output: AccessSnapshot.
-"""
-
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
@@ -159,14 +150,6 @@ class _Window:
 
 
 def periods(today: date) -> tuple[_Window, _Window]:
-    """The last PERIOD_DAYS full days before today and the PERIOD_DAYS before those.
-
-    Args:
-        today: Reference day, not included.
-
-    Returns:
-        Current and previous window.
-    """
     end = today - timedelta(days=1)
     current = _Window(start=end - timedelta(days=PERIOD_DAYS - 1), end=end)
     previous_end = current.start - timedelta(days=1)
@@ -212,20 +195,6 @@ def _range_parameters(window: _Window) -> list[tuple[str, str | int]]:
 async def profile_metrics(
     token: str, location_name: str, today: date
 ) -> tuple[dict[str, int], dict[str, int]]:
-    """Sum the Business Profile daily metrics of the last 28 days and the 28 days before.
-
-    Args:
-        token: OAuth access token with scope business.manage.
-        location_name: Location as "locations/<id>".
-        today: Reference day, not included.
-
-    Returns:
-        Sums per metric for the current and the previous period; every metric is present.
-
-    Raises:
-        TransientCollectionError: On rate limits or server errors after retries.
-        CollectionError: On missing permission or a malformed answer.
-    """
     current, previous = periods(today)
     parameters: list[tuple[str, str | int]] = [("dailyMetrics", name) for name in PROFILE_METRICS]
     parameters.extend(_range_parameters(_Window(start=previous.start, end=current.end)))
@@ -250,21 +219,6 @@ async def profile_metrics(
 async def search_console(
     token: str, site: str, today: date
 ) -> tuple[list[SearchQuery], dict[str, float]]:
-    """Top queries by clicks and site totals from Search Console for the last 28 days.
-
-    Args:
-        token: OAuth access token with scope webmasters.readonly.
-        site: Property as named in Search Console, e.g. "sc-domain:example.de".
-        today: Reference day, not included.
-
-    Returns:
-        Up to QUERY_LIMIT queries ordered by clicks, and clicks, impressions, ctr and position
-        of the whole site (only clicks and impressions, both 0, when there was no traffic).
-
-    Raises:
-        TransientCollectionError: On rate limits or server errors after retries.
-        CollectionError: On missing permission or a malformed answer.
-    """
     window, _ = periods(today)
     url = SEARCH_CONSOLE_URL.format(site=quote(site, safe=""))
     body: dict[str, Any] = {
@@ -315,20 +269,6 @@ def _site_totals(rows: list[_SearchRow]) -> dict[str, float]:
 
 
 async def analytics(token: str, property_id: str, today: date) -> AnalyticsSnapshot:
-    """Sessions, engaged sessions and key events of the last 28 days from the GA4 Data API.
-
-    Args:
-        token: OAuth access token with scope analytics.readonly.
-        property_id: Numeric GA4 property id.
-        today: Reference day, not included.
-
-    Returns:
-        The three totals; zero when the property recorded nothing.
-
-    Raises:
-        TransientCollectionError: On rate limits or server errors after retries.
-        CollectionError: On missing permission or a malformed answer.
-    """
     window, _ = periods(today)
     body = {
         "dateRanges": [{"startDate": window.start.isoformat(), "endDate": window.end.isoformat()}],
@@ -354,19 +294,6 @@ async def analytics(token: str, property_id: str, today: date) -> AnalyticsSnaps
 
 
 async def account_of(token: str, location_name: str) -> str:
-    """Find the account of the operator under which the location is listed.
-
-    Args:
-        token: OAuth access token with scope business.manage.
-        location_name: Location as "locations/<id>".
-
-    Returns:
-        Account as "accounts/<id>".
-
-    Raises:
-        TransientCollectionError: On rate limits or server errors after retries.
-        CollectionError: If no account of the operator manages the location.
-    """
     source = "Business Profile accounts"
     accounts = _parse(
         _AccountsResponse, await _request("GET", ACCOUNTS_URL, token, source), source
@@ -392,10 +319,6 @@ async def account_of(token: str, location_name: str) -> str:
 
 
 def _review(review: _Review) -> dict[str, object]:
-    """Keep a review in the shape of the Places reviews, plus the owner's reply and its id.
-
-    reviewId (last part of the review name) is what a reply is posted to.
-    """
     reply = review.review_reply
     shaped: dict[str, object] = {
         "publishTime": review.create_time,
@@ -411,19 +334,6 @@ def _review(review: _Review) -> dict[str, object]:
 
 
 async def owner_reviews(token: str, location_name: str) -> list[dict[str, object]]:
-    """Newest reviews of the location with the owner's replies, up to four pages.
-
-    Args:
-        token: OAuth access token with scope business.manage.
-        location_name: Location as "locations/<id>".
-
-    Returns:
-        Reviews with publishTime, rating, text, reviewReply and, when Google names it, reviewId.
-
-    Raises:
-        TransientCollectionError: On rate limits or server errors after retries.
-        CollectionError: If the location is not reachable or an answer is malformed.
-    """
     account = await account_of(token, location_name)
     url = REVIEWS_URL.format(account=account, location=location_name)
     source = "Business Profile reviews"
@@ -465,17 +375,6 @@ async def _attempt[T](
 async def collect_access(
     token: str, access: CustomerAccess, notes: list[str], today: date | None = None
 ) -> AccessSnapshot:
-    """Read every source the customer's access record names.
-
-    Args:
-        token: OAuth access token of the operator.
-        access: Identifiers recorded for the customer.
-        notes: Receives one line per source that is missing or failed.
-        today: Reference day; defaults to the current UTC date.
-
-    Returns:
-        Everything that could be read; fields of failed sources stay empty.
-    """
     day = today or datetime.now(UTC).date()
     profile, queries, report, reviews = await _read_sources(token, access, day)
     notes.extend(note for _, note in (profile, queries, report, reviews) if note is not None)
@@ -506,7 +405,6 @@ async def _read_sources(
     _Outcome[AnalyticsSnapshot],
     _Outcome[list[dict[str, object]]],
 ]:
-    """Profile metrics, Search Console, Analytics and reviews, read concurrently."""
     location = access.google_location_name
     return await asyncio.gather(
         _attempt("profile", location, lambda name: profile_metrics(token, name, day)),

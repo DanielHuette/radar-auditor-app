@@ -1,9 +1,3 @@
-"""Combined audit and CRM quote PDF: request contract, quote fields, rendering, completion.
-
-Context: Supabase is a MagicMock (report fixtures); WeasyPrint renders real PDFs. | Input: Fixtures.
-| Output: Assertions.
-"""
-
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -120,7 +114,6 @@ def quote_repositories(
     sample_customer: Customer,
     sample_audit: Audit,
 ) -> MagicMock:
-    """Report data plus supplier, an analysed audit and the CRM quote."""
     report_repositories.settings_value.side_effect = lambda key: (
         report_supplier if key == "supplier" else None
     )
@@ -222,7 +215,6 @@ def test_build_renders_report_and_quote_into_one_pdf(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    """The PDF holds every report page and the one-page quote, in that order of rendering."""
     uploaded: dict[str, bytes] = {}
 
     def upload(bucket: str, remote_path: str, local_file: Path) -> str:

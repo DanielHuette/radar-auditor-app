@@ -311,7 +311,7 @@ def test_every_check_has_a_worked_example_produced_by_its_code(
     ids = {check.id for area in catalogue.areas for check in area.checks}
     examples = _examples(catalogue, raw_audit_full)
 
-    assert len(ids) == 62
+    assert len(ids) == 70
     assert sorted(ids - examples.keys()) == []
 
 

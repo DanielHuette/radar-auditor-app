@@ -25,8 +25,8 @@ PROMPT_TEMPLATE = "/audit-begleiten {audit_id}"
 TOOLS = "Bash,Read"
 AUDIT_COMMANDS = ("run-jobs", "status", "events", "inspect", "note", "conclude")
 MANAGER_DIR = "manager"
-CLAUDE_TOKEN_VARIABLE = "CLAUDE_CODE_OAUTH_TOKEN"
-CLAUDE_TOKEN_ALIAS = "RADAR_CLAUDE_OAUTH_TOKEN"
+CLAUDE_TOKEN_VARIABLE = "ANTHROPIC_API_KEY"
+CLAUDE_TOKEN_ALIAS = "RADAR_ANTHROPIC_API_KEY"
 
 
 def manager_log_path(settings: Settings, audit_id: UUID) -> Path:

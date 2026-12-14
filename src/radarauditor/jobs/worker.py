@@ -9,7 +9,7 @@ import threading
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from radarauditor.collectors.browser import BrowserService
@@ -29,6 +29,7 @@ from radarauditor.db.models import (
     AuditKind,
     AuditPurpose,
     AuditStatus,
+    AuditType,
     CheckResult,
     Job,
     JobKind,
@@ -50,14 +51,12 @@ from radarauditor.jobs.heartbeat import (
     detect_capabilities,
     run_watchdog,
     touch_alive_file,
-    with_mail_problem,
     write_heartbeat,
 )
 from radarauditor.jobs.notify import Notifier
 from radarauditor.jobs.repair import blocking_failures
 
 if TYPE_CHECKING:
-    from radarauditor.jobs.mail_triage import MailReader, ReadOutcome
     from radarauditor.scoring.catalog import Catalogue
 
 logger = logging.getLogger(__name__)
@@ -92,6 +91,8 @@ REPORTS_BUCKET = "reports"
 RAW_FILE = "raw.json"
 AUDIT_REPORTED_EVENT = "audit.reported"
 INTERRUPTED_ERROR = "Der Server wurde während des Auftrags neu gestartet"
+CHECK_NAMES_SETTING = "check_catalogue"
+QUALITY_NAMES_SETTING = "quality_catalogue"
 
 
 async def run_forever(settings: Settings) -> None:
@@ -127,13 +128,12 @@ def _remove_stop_handlers(installed: list[signal.Signals]) -> None:
 
 async def serve(repositories: Repositories, settings: Settings, stop: asyncio.Event) -> None:
     _requeue_interrupted(repositories)
+    _publish_check_names(repositories, settings)
     probe = CapabilityProbe(functools.partial(detect_capabilities, settings))
     pulse = Pulse(repositories, probe, settings.worker_alive_file)
     await pulse.beat()
     watchdog_stop = _start_watchdog(settings)
     background = [asyncio.create_task(pulse.run(stop))]
-    if settings.cockpit_assistant_poll_seconds > 0:
-        background.append(asyncio.create_task(_answer_assistant(repositories, settings, stop)))
     if settings.audit_manager_enabled:
         background.append(asyncio.create_task(_manage_audits(repositories, settings, stop)))
     background.append(asyncio.create_task(_control_audits(repositories, settings, stop)))
@@ -155,15 +155,6 @@ def _start_watchdog(settings: Settings) -> threading.Event:
             target=run_watchdog, args=(settings.worker_alive_file, stop), daemon=True
         ).start()
     return stop
-
-
-async def _answer_assistant(
-    repositories: Repositories, settings: Settings, stop: asyncio.Event
-) -> None:
-    from radarauditor.jobs import assistant
-
-    desk = assistant.AssistantDesk(repositories, settings)
-    await assistant.run_assistant(desk, settings.cockpit_assistant_poll_seconds, stop)
 
 
 async def _control_audits(
@@ -200,12 +191,31 @@ def _requeue_interrupted(repositories: Repositories) -> None:
         logger.warning("Put %d jobs interrupted by the last stop back into the queue", count)
 
 
+def _publish_check_names(repositories: Repositories, settings: Settings) -> None:
+    from radarauditor.feedback.events import CODE_REASONS, INVALID_REASON_CODE
+    from radarauditor.jobs.control_agent import PLANNED_CHECKS, PLANNED_REASONS
+    from radarauditor.quality.catalog import load_quality_catalogue
+    from radarauditor.quality.checks import REASON_TEXTS
+    from radarauditor.scoring.catalog import check_names, load_catalogue
+
+    try:
+        names = check_names(load_catalogue(settings.catalogue_path))
+        planned = {
+            "planned_checks": sorted(PLANNED_CHECKS),
+            "planned_reasons": sorted(PLANNED_REASONS),
+            "invalid_reason": INVALID_REASON_CODE,
+            "reason_texts": CODE_REASONS,
+        }
+        repositories.set_setting(CHECK_NAMES_SETTING, {**names, **planned})
+        quality = check_names(load_quality_catalogue(settings.quality_catalogue_path))
+        repositories.set_setting(QUALITY_NAMES_SETTING, {**quality, "reason_texts": REASON_TEXTS})
+    except RadarError as exc:
+        logger.error("Names of the checks could not be published for the company app: %s", exc)
+
+
 async def _claim_and_run(
     repositories: Repositories, settings: Settings, stop: asyncio.Event, pulse: "Pulse"
 ) -> None:
-    from radarauditor.jobs.mail_triage import MailReader
-
-    mails = MailReader(repositories, settings)
     paused: frozenset[JobKind] = frozenset()
     while not stop.is_set():
         await _run_customer_search(repositories, settings)
@@ -224,7 +234,6 @@ async def _claim_and_run(
             continue
         await asyncio.to_thread(run_document_requests, repositories, settings)
         await _deliver_events(repositories, settings)
-        await _read_mail(mails, settings, pulse)
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), timeout=POLL_SECONDS)
 
@@ -233,11 +242,6 @@ async def _run_customer_search(repositories: Repositories, settings: Settings) -
     from radarauditor.prospects import search
 
     await search.run_next_search(repositories, settings)
-
-
-class MailProblem(NamedTuple):
-    reason: str
-    since: datetime
 
 
 class Pulse:
@@ -251,24 +255,9 @@ class Pulse:
         self._probe = probe
         self._alive_file = alive_file
         self.capabilities: WorkerCapabilities | None = None
-        self.mail_problem: MailProblem | None = None
 
     async def beat(self) -> None:
-        problem = self.mail_problem.reason if self.mail_problem is not None else None
-        self.capabilities = await beat(self._repositories, self._probe, self._alive_file, problem)
-
-    def may_read_mail(self, enabled: bool) -> bool:
-        if not enabled or self.capabilities is None or not self.capabilities.mail_reading_available:
-            return False
-        if self.mail_problem is None:
-            return True
-        detected = self._probe.detected_at
-        return detected is not None and detected > self.mail_problem.since
-
-    def record_mail(self, outcome: "ReadOutcome", now: datetime) -> None:
-        self.mail_problem = None if outcome.problem is None else MailProblem(outcome.problem, now)
-        if outcome.claude_unavailable:
-            self._probe.invalidate()
+        self.capabilities = await beat(self._repositories, self._probe, self._alive_file)
 
     async def run(self, stop: asyncio.Event) -> None:
         while not stop.is_set():
@@ -282,7 +271,6 @@ async def beat(
     repositories: Repositories,
     probe: CapabilityProbe,
     alive_file: Path | None = None,
-    mail_problem: str | None = None,
 ) -> WorkerCapabilities | None:
     now = datetime.now(UTC)
     try:
@@ -291,9 +279,7 @@ async def beat(
         logger.error("Capabilities could not be detected: %s", exc)
         return None
     try:
-        write_heartbeat(
-            repositories, build_heartbeat(now, with_mail_problem(detected, mail_problem))
-        )
+        write_heartbeat(repositories, build_heartbeat(now, detected))
     except (RadarError, OSError) as exc:
         logger.error("Heartbeat could not be written: %s", exc)
         return detected
@@ -333,20 +319,6 @@ def claim_next(repositories: Repositories, paused: frozenset[JobKind] = frozense
         if jobs:
             return jobs[0]
     return None
-
-
-async def _read_mail(mails: "MailReader", settings: Settings, pulse: Pulse) -> None:
-    if not pulse.may_read_mail(settings.mail_triage_batch > 0):
-        return
-    now = datetime.now(UTC)
-    try:
-        outcome = await asyncio.to_thread(mails.read_one, now)
-    except RadarError as exc:
-        logger.error("Reading mails failed: %s", exc)
-        return
-    pulse.record_mail(outcome, now)
-    if outcome.problem is not None:
-        logger.warning("Mail reading pauses: %s", outcome.problem)
 
 
 async def _deliver_events(repositories: Repositories, settings: Settings) -> None:
@@ -456,19 +428,21 @@ def _record_failure(job: Job, repositories: Repositories, message: str) -> None:
 CLAUDE_SERVICES = {JobKind.COLLECT: "assistants", JobKind.ANALYSE: "analysis"}
 
 
-def _usage_sink(job: Job, repositories: Repositories) -> claude_code.UsageSink | None:
+def _usage_sink(
+    job: Job, repositories: Repositories, settings: Settings
+) -> claude_code.UsageSink | None:
     service = CLAUDE_SERVICES.get(job.kind)
     if job.audit_id is None or service is None:
         return None
     audit_id = job.audit_id
 
-    def book(tokens_in: int, tokens_out: int) -> None:
+    def book(tokens_in: int, tokens_out: int, cost_usd: Decimal) -> None:
         repositories.add_audit_cost(
             audit_id,
             Source.CLAUDE.value,
             service,
             calls=1,
-            cost=Decimal(0),
+            cost=cost_usd * settings.anthropic_eur_per_usd,
             tokens_in=tokens_in,
             tokens_out=tokens_out,
         )
@@ -477,7 +451,7 @@ def _usage_sink(job: Job, repositories: Repositories) -> claude_code.UsageSink |
 
 
 async def run_job(job: Job, repositories: Repositories, settings: Settings) -> None:
-    with claude_code.counting_usage(_usage_sink(job, repositories)):
+    with claude_code.counting_usage(_usage_sink(job, repositories, settings)):
         await _dispatch(job, repositories, settings)
 
 
@@ -493,6 +467,11 @@ async def _dispatch(job: Job, repositories: Repositories, settings: Settings) ->
 
         await apply_order(job, repositories, settings)
         return
+    if job.audit_id is not None and job.kind in AUDIT_PIPELINE:
+        audit = repositories.audit(job.audit_id)
+        if audit.audit_type is AuditType.QUALITY:
+            await _run_quality(job, audit, repositories, settings)
+            return
     if job.kind is JobKind.ANALYSE:
         await asyncio.to_thread(_analyse, job, repositories, settings)
         return
@@ -508,6 +487,23 @@ async def _dispatch(job: Job, repositories: Repositories, settings: Settings) ->
         await _retry_searches(job.audit_id, job.customer_id, repositories, settings, job_settings)
     else:
         _report(job.audit_id, job.customer_id, repositories, settings)
+
+
+async def _run_quality(
+    job: Job, audit: Audit, repositories: Repositories, settings: Settings
+) -> None:
+    from radarauditor.quality import pipeline
+
+    if job.kind is JobKind.COLLECT:
+        _require_migrations(repositories)
+        customer = repositories.customer(audit.customer_id)
+        await pipeline.collect(audit, customer, repositories, settings)
+    elif job.kind is JobKind.ANALYSE:
+        await asyncio.to_thread(pipeline.analyse, job, audit, repositories, settings)
+    elif job.kind is JobKind.SCORE:
+        pipeline.score(audit, repositories, settings)
+    else:
+        pipeline.report(audit, repositories, settings)
 
 
 async def _collect(

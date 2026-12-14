@@ -1,11 +1,3 @@
-"""Migration 013 (hand-over to the CRM) against a real PostgreSQL.
-
-Context: The CRM runs the monthly audit, completes the order once the optimisation is finished and
-recognises customers the RadarAuditor created; 013 provides the database side of that hand-over.
-Skipped when no PostgreSQL binaries are found (set RADAR_PG_BIN to their directory). | Input:
-supabase/migrations 001-013. | Output: Assertions.
-"""
-
 from collections.abc import Iterator
 from uuid import uuid4
 
@@ -80,7 +72,6 @@ def template(cluster: PostgresCluster) -> str:
 
 @pytest.fixture
 def database(cluster: PostgresCluster, template: str) -> Iterator[Database]:
-    """A fresh copy of the project after 013."""
     database = cluster.create_database(f"test_{uuid4().hex}", template=template)
     try:
         yield database

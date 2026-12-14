@@ -122,7 +122,7 @@ def test_full_audit_measures_every_check_or_names_the_reason(
 
 def test_every_check_of_the_catalogue_has_a_scoring_function(catalogue: Catalogue) -> None:
     ids = [check.id for area in catalogue.areas for check in area.checks]
-    assert len(ids) == 62
+    assert len(ids) == 70
     assert [check_id for check_id in ids if not is_built(check_id)] == []
 
 
@@ -316,7 +316,7 @@ def test_info_checks_stay_out_of_every_score(catalogue: Catalogue) -> None:
         _catalogue_result(catalogue, "j1", CheckOutcome.PARTIAL),
         _catalogue_result(catalogue, "p3", CheckOutcome.PASSED, "ads"),
         _catalogue_result(catalogue, "p4", CheckOutcome.PASSED, "ads"),
-        _catalogue_result(catalogue, "k1", CheckOutcome.PASSED, "openai"),
+        _catalogue_result(catalogue, "b24", CheckOutcome.PASSED, "bing"),
         _catalogue_result(catalogue, "j3", CheckOutcome.PASSED),
     ]
     assert area_scores(results, catalogue) == {"google": Decimal("13.63")}

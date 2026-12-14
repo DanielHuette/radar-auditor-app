@@ -1,9 +1,3 @@
-"""Tests for the four places a failure goes to: file, database, board and the phone through ntfy.
-
-Context: Temporary folders, fake repositories and a faked HTTP server; nothing is sent over the
-network. | Input: Events. | Output: Assertions.
-"""
-
 import json
 import logging
 from datetime import UTC, datetime
@@ -42,7 +36,6 @@ def _event(result: Result = Result.FAILED) -> AuditEvent:
 
 
 def test_file_sink_appends_one_json_line_per_event(tmp_path: Path) -> None:
-    """Each audit has its own file; every event is one line a program can read."""
     write = sinks.file_sink(tmp_path / "ereignisse", AUDIT_ID)
 
     write(_event(Result.MEASURED))
@@ -54,7 +47,6 @@ def test_file_sink_appends_one_json_line_per_event(tmp_path: Path) -> None:
 
 
 def test_file_sink_keeps_umlauts_readable(tmp_path: Path) -> None:
-    """The file stays readable for a person: no escaped umlauts."""
     sinks.file_sink(tmp_path, AUDIT_ID)(_event().model_copy(update={"reason": "Prüfung nötig"}))
 
     assert "Prüfung nötig" in (tmp_path / f"{AUDIT_ID}.jsonl").read_text(encoding="utf-8")
@@ -63,7 +55,6 @@ def test_file_sink_keeps_umlauts_readable(tmp_path: Path) -> None:
 def test_file_sink_logs_instead_of_failing_when_the_folder_is_not_writable(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A file that cannot be written does not stop the audit, and the log says so."""
     blocker = tmp_path / "blocked"
     blocker.write_text("a file where the folder should be", encoding="utf-8")
 
@@ -74,7 +65,6 @@ def test_file_sink_logs_instead_of_failing_when_the_folder_is_not_writable(
 
 
 def test_database_sink_hands_the_events_to_the_repositories() -> None:
-    """The table audit_events gets every event of the audit."""
     repositories = MagicMock()
 
     sinks.database_sink(repositories, AUDIT_ID)([_event(), _event(Result.MEASURED)])
@@ -88,7 +78,6 @@ def test_database_sink_hands_the_events_to_the_repositories() -> None:
 def test_database_sink_logs_instead_of_failing_when_the_table_is_missing(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A database without migration 017 does not stop the audit."""
     repositories = MagicMock()
     repositories.add_audit_events.side_effect = StorageError("save audit events failed")
 
@@ -99,7 +88,6 @@ def test_database_sink_logs_instead_of_failing_when_the_table_is_missing(
 
 
 def test_board_sink_puts_one_card_per_audit_and_updates_it(tmp_path: Path) -> None:
-    """A second failure of the same audit changes the card instead of adding another."""
     board = tmp_path / "kanban.md"
     board.write_text(BOARD, encoding="utf-8")
     write = sinks.board_sink(board, "A-1a2b3c4d")
@@ -120,7 +108,6 @@ def test_board_sink_puts_one_card_per_audit_and_updates_it(tmp_path: Path) -> No
 
 
 def test_board_sink_starts_a_new_card_when_the_old_one_is_ticked_off(tmp_path: Path) -> None:
-    """Daniel ticked the card off, so the next failure is a new card."""
     board = tmp_path / "kanban.md"
     board.write_text(BOARD, encoding="utf-8")
     write = sinks.board_sink(board, "A-1a2b3c4d")
@@ -136,7 +123,6 @@ def test_board_sink_starts_a_new_card_when_the_old_one_is_ticked_off(tmp_path: P
 
 
 def test_board_sink_leaves_cards_of_other_audits_alone(tmp_path: Path) -> None:
-    """Two audits have two cards."""
     board = tmp_path / "kanban.md"
     board.write_text(BOARD, encoding="utf-8")
 
@@ -150,7 +136,6 @@ def test_board_sink_leaves_cards_of_other_audits_alone(tmp_path: Path) -> None:
 
 
 def test_board_sink_without_a_board_only_logs(caplog: pytest.LogCaptureFixture) -> None:
-    """Without a board path the text goes to the log, like for the fallback with a person."""
     with caplog.at_level(logging.WARNING):
         sinks.board_sink(None, "A-1a2b3c4d")("Audit X [A-1a2b3c4d]: Fehler")
 
@@ -160,7 +145,6 @@ def test_board_sink_without_a_board_only_logs(caplog: pytest.LogCaptureFixture) 
 def test_board_sink_logs_a_board_that_cannot_be_written(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A board without the lane is reported in the log and does not stop the audit."""
     board = tmp_path / "kanban.md"
     board.write_text("## Test\n", encoding="utf-8")
 
@@ -171,7 +155,6 @@ def test_board_sink_logs_a_board_that_cannot_be_written(
 
 
 def test_overview_sink_writes_the_table_next_to_the_events(tmp_path: Path) -> None:
-    """The overview is a Markdown file per audit."""
     sinks.overview_sink(tmp_path, AUDIT_ID)("| Nr |\n")
 
     assert (tmp_path / f"{AUDIT_ID}_uebersicht.md").read_text(encoding="utf-8") == "| Nr |\n"

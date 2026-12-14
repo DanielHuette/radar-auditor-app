@@ -24,10 +24,12 @@ from radarauditor.collectors.snapshot import (
     AssistantAnswer,
     BacklinkSummary,
     BusinessFacts,
+    BusinessHubStatus,
     DirectoryHit,
     GapKeyword,
     ImageInfo,
     LinkInfo,
+    LlmsTxt,
     PageSnapshot,
     PageSpeedField,
     PageSpeedLab,
@@ -68,7 +70,7 @@ from radarauditor.reporting.texts import ReportTexts
 from radarauditor.scoring.catalog import Catalogue, load_catalogue
 from radarauditor.scoring.evaluator import evaluate
 
-CHECK_COUNT = 62
+CHECK_COUNT = 70
 CUSTOMER_ID = UUID("00000000-0000-4000-8000-000000000001")
 AUDIT_ID = UUID("00000000-0000-4000-8000-000000000002")
 JOB_ID = UUID("00000000-0000-4000-8000-000000000003")
@@ -109,8 +111,10 @@ areas:
 
 FORECAST_FILE = Path("config") / "prognose.yaml"
 INDUSTRIES_FILE = Path("config") / "branchen.yaml"
+QUALITY_CATALOGUE_FILE = Path("config") / "qualitaetskatalog.yaml"
+AXE_FOLDER = Path("config") / "axe"
 DUMMY_ENVIRONMENT = {
-    "SUPABASE_URL": "https://example.supabase.co",
+    "SUPABASE_URL": "https://supabase.example.org",
     "SUPABASE_SERVICE_KEY": "service-key-for-tests",
     "GOOGLE_API_KEY": "google-key-for-tests",
 }
@@ -130,6 +134,9 @@ def environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setenv(
         "INDUSTRIES_PATH", str(Path(__file__).resolve().parents[1] / INDUSTRIES_FILE)
     )
+    root = Path(__file__).resolve().parents[1]
+    monkeypatch.setenv("QUALITY_CATALOGUE_PATH", str(root / QUALITY_CATALOGUE_FILE))
+    monkeypatch.setenv("AXE_DIR", str(root / AXE_FOLDER))
     monkeypatch.setenv("ANALYSIS_CLAUDE_COMMAND", "claude-not-installed-in-tests")
     monkeypatch.setenv("AUDIT_MANAGER_ENABLED", "0")
     monkeypatch.delenv("EVENT_ENDPOINT", raising=False)
@@ -262,8 +269,6 @@ def fake_repositories(
     repositories.previous_audit.return_value = None
     repositories.rankings.return_value = []
     repositories.claim_jobs.return_value = []
-    repositories.claim_mail_triage.return_value = []
-    repositories.claim_assistant_request.return_value = None
     repositories.claim_prospect_search.return_value = None
     repositories.queue_monthly_service.return_value = None
     repositories.requeue_running_jobs.return_value = 0
@@ -300,7 +305,7 @@ def collector_settings(tmp_path: Path) -> Settings:
         radar_work_dir=tmp_path / "work",
         catalogue_path=CATALOGUE_PATH,
         halt_stages=(),
-        supabase_url="https://example.supabase.co",
+        supabase_url="https://supabase.example.org",
         supabase_service_key=SecretStr("service-key"),
         google_api_key=SecretStr("google-key"),
         dataforseo_login=None,
@@ -355,6 +360,7 @@ PAGE_SPECS: list[dict[str, Any]] = [
             (2, "Häufige Fragen"),
             (3, "Was kostet eine Dachsanierung?"),
             (3, "Wie lange dauert eine Dachsanierung?"),
+            (3, "Brauche ich für die Dachsanierung eine Genehmigung?"),
         ],
         "words": 820,
         "text": "Eine Dachsanierung in Münster kostet je nach Fläche unterschiedlich viel und "
@@ -595,6 +601,7 @@ def build_website() -> WebsiteSnapshot:
             UrlProbe(url=url, status=200, chain=[200], final_url=url) for url in top_urls
         ],
         variant_probes=build_variant_probes(),
+        llms_txt=LlmsTxt(status=200, is_text=True, has_title=True, links=4),
         agent_fetches=[
             AgentFetch(agent=agent, status=200, text=visitor_text)
             for agent in ("visitor", "googlebot", "bingbot", "oai-searchbot", "claude-searchbot")
@@ -811,11 +818,15 @@ def build_answers() -> list[AssistantAnswer]:
                 else "Rufen Sie einen Dachdecker.",
             )
         )
-    for provider_question, mentioned_below in ((recommendation, 5), (problem, 2)):
+    for provider, (provider_question, mentioned_below) in (
+        (provider, pair)
+        for provider in ("claude", "gemini", "copilot")
+        for pair in ((recommendation, 5), (problem, 2))
+    ):
         for index in range(10):
             answers.append(
                 AssistantAnswer(
-                    provider="claude",
+                    provider=provider,
                     question=provider_question,
                     mentioned=index < mentioned_below,
                     cited_sources=[],
@@ -865,6 +876,7 @@ def owner_review(day: str, rating: int, reply_day: str | None) -> dict[str, obje
 
 def build_access() -> AccessSnapshot:
     return AccessSnapshot(
+        business_hub=BusinessHubStatus(claimed=True, verified=True, mentions=14, website_clicks=3),
         profile_metrics=PROFILE_NOW,
         profile_metrics_previous=PROFILE_BEFORE,
         search_queries=[
@@ -1298,7 +1310,7 @@ def report_supplier() -> dict[str, object]:
         "street": "Musterweg 1",
         "postal_code": "48149",
         "city": "Münster",
-        "email": "kontakt@speedofthespirit.dev",
+        "email": "kontakt@repocity.io",
         "tax_number": "337/5000/1234",
         "iban": "DE02120300000000202051",
         "bic": "BYLADEM1001",

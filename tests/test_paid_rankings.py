@@ -212,6 +212,32 @@ async def test_search_google_posts_priority_tasks_and_maps_the_items(
 
 
 @respx.mock
+async def test_search_bing_asks_bing_in_germany_for_the_first_ten_results(
+    client: paid_rankings.DataForSeoClient,
+) -> None:
+    post = _tasks(paid_rankings.BING_ORGANIC_TASKS, {"a": ORGANIC_RESULT})
+
+    batch = await paid_rankings.search_bing(client, ["Dachdecker Münster"])
+
+    result = batch.results[0]
+    assert (result.route, result.engine) == ("dataforseo", "bing")
+    assert result.organic == [
+        (1, "dachdecker-hollenbeck.de"),
+        (2, "gelbeseiten.de"),
+        (4, "dach-kemper.de"),
+    ]
+    assert json.loads(post.calls[0].request.content) == [
+        {
+            "keyword": "Dachdecker Münster",
+            "language_code": "de",
+            "location_code": 2276,
+            "depth": 10,
+            "priority": 2,
+        }
+    ]
+
+
+@respx.mock
 async def test_search_google_reads_ads_and_knowledge_panel(
     client: paid_rankings.DataForSeoClient,
 ) -> None:

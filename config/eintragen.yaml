@@ -1,0 +1,15 @@
+pruefen_ohne_messung: [Gelbe Seiten, Das Örtliche, "11880"]
+verzeichnisse:
+  Bing Places:
+    url: https://www.bingplaces.com
+    hinweis: Kostenlos. Mit einem Microsoft-Konto anmelden; vorhandene Daten lassen sich aus dem Google-Profil übernehmen.
+  Apple Business Connect:
+    url: https://support.apple.com/de-at/guide/business/abcba97d099e/web
+    hinweis: Kostenlos. Die Anleitung von Apple führt durch „Unternehmen hinzufügen“; Apple prüft den Eintrag vor der Veröffentlichung.
+  Gelbe Seiten:
+    url: https://www.gelbeseiten.de/starteintrag
+    hinweis: Nur den kostenlosen Grundeintrag wählen. Der „Starteintrag“ wird ab dem 4. Monat zu einem bezahlten Jahresabo.
+  Das Örtliche:
+    hinweis: Der kostenlose Grundeintrag entsteht aus dem Telefonbucheintrag beim Telefonanbieter. Fehlt er, beim Telefonanbieter den Eintrag ins Telefonverzeichnis beantragen.
+  "11880":
+    hinweis: Kostenloser Firmeneintrag über 11880.com. Bezahlte Zusatzpakete nicht abschließen.

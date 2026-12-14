@@ -1,14 +1,3 @@
-"""Rank the businesses of a customer search by signs of a neglected Google profile.
-
-Context: Pure step between the Places API page reader and the stored results. Every signal is a
-field the Text Search returns: no website, no opening hours, no phone, no or few photos (Google
-returns at most ten), no reviews, or fewer reviews than a share of the median of the same list.
-Closed businesses are left out. Equal scores put the business with fewer reviews first.
-Input: Listed places and the criteria of config/kundensuche.yaml.
-Output: ProspectResult per open business, ranked, with one German reason sentence and the contact
-ways its data allows.
-"""
-
 import statistics
 from collections.abc import Sequence
 
@@ -22,8 +11,6 @@ CLOSED_STATUSES = frozenset({"CLOSED_PERMANENTLY", "CLOSED_TEMPORARILY"})
 
 
 class ResultContactWay(BaseModel):
-    """A contact way as stored with a result and shown in the app."""
-
     model_config = ConfigDict(frozen=True)
 
     channel: str
@@ -33,8 +20,6 @@ class ResultContactWay(BaseModel):
 
 
 class ProspectResult(BaseModel):
-    """One ranked business of a search, in the shape public.finish_prospect_search reads."""
-
     model_config = ConfigDict(frozen=True)
 
     rank: int
@@ -58,15 +43,6 @@ class ProspectResult(BaseModel):
 
 
 def reason_sentence(parts: Sequence[str], empty_text: str) -> str:
-    """Join reason parts into one sentence: "A, b und c."; empty_text when there is none.
-
-    Args:
-        parts: Parts in the order they are named, each starting in lower case.
-        empty_text: Sentence for a business without any signal.
-
-    Returns:
-        One German sentence with a capital first letter and a full stop.
-    """
     if not parts:
         return empty_text
     joined = parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} und {parts[-1]}"
@@ -74,15 +50,6 @@ def reason_sentence(parts: Sequence[str], empty_text: str) -> str:
 
 
 def assess(places: Sequence[ProspectPlace], criteria: ProspectCriteria) -> list[ProspectResult]:
-    """Rank the open businesses of one search, most signs of a neglected profile first.
-
-    Args:
-        places: Businesses in Google's order, possibly from several pages.
-        criteria: Signals, thresholds and contact ways.
-
-    Returns:
-        One result per open business, rank 1 first.
-    """
     open_places = [place for place in places if place.business_status not in CLOSED_STATUSES]
     median = statistics.median_low([place.review_count for place in open_places] or [0])
     scored = [_result(place, median, criteria) for place in open_places]

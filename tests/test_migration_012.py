@@ -1,10 +1,3 @@
-"""Text checks of migration 012 (start_field_audit split into parts, check ids of any area).
-
-Context: Guards the shape of the file: same signature and rights as 011, short parts with the same
-rights, the general id pattern and statements that can run twice. Behaviour is proven against a real
-database in test_migration_database.py. | Input: supabase/migrations. | Output: Assertions.
-"""
-
 import re
 from pathlib import Path
 
@@ -41,14 +34,6 @@ def _signature(sql: str, name: str) -> str:
 
 def _without_comments(text: str) -> str:
     return "\n".join(line.split("--", 1)[0] for line in text.splitlines())
-
-
-def test_header_names_context_input_and_output() -> None:
-    header = SQL.split("\n\n", 1)[0]
-
-    assert header.startswith("-- ")
-    for part in ("Context:", "| Input:", "| Output:"):
-        assert part in header
 
 
 def test_start_keeps_the_signature_of_011() -> None:

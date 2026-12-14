@@ -11,13 +11,8 @@ from radarauditor.feedback.events import Result
 
 logger = logging.getLogger(__name__)
 
-APP_URL = "https://app.radarauditor.speedofthespirit.dev"
 REASON_LIMIT = 280
 MAX_SCORE = 100
-
-
-def audit_link(audit_id: UUID) -> str:
-    return f"{APP_URL}/auswertung/{audit_id}"
 
 
 def shortened(reason: str) -> str:
@@ -56,7 +51,7 @@ class Notifier:
     def audit_started(self, audit_id: UUID, customer_id: UUID) -> None:
         if not self._enabled:
             return
-        self._notify(f"{self._subject(customer_id)} gestartet.", False, audit_link(audit_id))
+        self._notify(f"{self._subject(customer_id)} gestartet.", False)
 
     def audit_concluded(self, audit_id: UUID, verdict: Result, reason: str | None) -> None:
         if not self._enabled:
@@ -65,10 +60,10 @@ class Notifier:
         subject = self._subject(audit.customer_id if audit is not None else None)
         points = score_words(audit.total_score) if audit is not None else None
         text = verdict_text(subject, verdict, points, reason)
-        self._notify(text, verdict is not Result.MEASURED, audit_link(audit_id))
+        self._notify(text, verdict is not Result.MEASURED)
 
-    def _notify(self, text: str, urgent: bool, link: str) -> None:
-        self._send(f"{text}\n{link}", urgent, link)
+    def _notify(self, text: str, urgent: bool) -> None:
+        self._send(text, urgent)
 
     def _subject(self, customer_id: UUID | None) -> str:
         if customer_id is None:

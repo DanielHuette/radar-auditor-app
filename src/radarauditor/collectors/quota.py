@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
 
-from radarauditor.db.app_settings import Source, SourcesSettings
+from radarauditor.db.app_settings import AUDIT_SOURCES, Source, SourcesSettings
 from radarauditor.errors import (
     DailyCapReachedError,
     MonthlyCostCapReachedError,
@@ -155,14 +155,27 @@ class SourceGate:
             logger.warning("Raw answer %s not stored: %s", name, error)
 
     def _check_cost_cap(self, source: Source) -> None:
-        cap = self._sources.of(source).monthly_cost_cap_eur
-        if cap is None or self._ledger is None:
+        ledger = self._ledger
+        if ledger is None:
             return
-        if source not in self._month_cost:
-            self._month_cost[source] = self._ledger.month_source_cost(source.value)
-        if source in self._cost_capped or self._month_cost[source] >= cap:
+        cap = self._sources.of(source).monthly_cost_cap_eur
+        if cap is not None and (source in self._cost_capped or self._month(ledger, source) >= cap):
             self._mark_cost_capped(source, cap)
             raise MonthlyCostCapReachedError(source.value, f"monthly cost cap of {cap} EUR reached")
+        total_cap = self._sources.total_monthly_cost_cap_eur
+        if total_cap is None or source not in AUDIT_SOURCES:
+            return
+        spent = sum((self._month(ledger, audited) for audited in AUDIT_SOURCES), Decimal(0))
+        if spent >= total_cap:
+            self._mark_cost_capped(source, total_cap)
+            raise MonthlyCostCapReachedError(
+                source.value, f"common monthly cost cap of {total_cap} EUR reached"
+            )
+
+    def _month(self, ledger: CostLedger, source: Source) -> Decimal:
+        if source not in self._month_cost:
+            self._month_cost[source] = ledger.month_source_cost(source.value)
+        return self._month_cost[source]
 
     def _mark_exhausted(self, source: Source, cap: int) -> None:
         if source not in self._exhausted:

@@ -18,8 +18,9 @@ from pydantic.alias_generators import to_camel
 from radarauditor.collectors import (
     assistant_handoff,
     assistant_pages,
-    chatgpt_scraper,
+    bing_copilot,
     google_ai_mode,
+    llm_scraper,
     openai_price,
     paid_rankings,
     raw_answers,
@@ -49,11 +50,16 @@ PROVIDER_SOURCES: dict[str, Source] = {
     "chatgpt": Source.CHATGPT,
     "google_ai": Source.GOOGLE_AI,
     "claude": Source.CLAUDE,
+    "gemini": Source.GEMINI,
+    "copilot": Source.COPILOT,
 }
 LEGACY_PROVIDER_SOURCES: dict[str, Source] = {"openai": Source.CHATGPT}
 CLAUDE = "claude"
 CHATGPT = "chatgpt"
 GOOGLE_AI = "google_ai"
+GEMINI = "gemini"
+COPILOT = "copilot"
+SCRAPED_ONLY = frozenset({GOOGLE_AI, GEMINI, COPILOT})
 NO_PAID_KEY = "no paid interface key is set to take over"
 NO_PRICE = "Preis nicht hinterlegt"
 DAILY_CAP_REASON = "daily cap reached"
@@ -167,7 +173,9 @@ async def ask_all(
                         for name in _window_names(provider, settings)
                     ]
                     for provider in providers
-                    if browser_for is not None and provider not in (CLAUDE, GOOGLE_AI)
+                    if browser_for is not None
+                    and provider != CLAUDE
+                    and provider not in SCRAPED_ONLY
                 }
                 run = _Run(
                     business_name,
@@ -196,7 +204,7 @@ async def probe(
     results: dict[str, str | None] = {}
     with tempfile.TemporaryDirectory(prefix="radar-claude-") as empty_dir:
         for provider in enabled_providers(settings, gate):
-            if provider == GOOGLE_AI or (provider == CHATGPT and _scraper_ready(settings, gate)):
+            if provider in SCRAPED_ONLY or (provider == CHATGPT and _scraper_ready(settings, gate)):
                 configured = paid_rankings.is_configured(settings)
                 results[provider] = None if configured else DATAFORSEO_MISSING
                 continue
@@ -295,6 +303,10 @@ class _Run:
             return _present(await asyncio.gather(*(self._claude(question) for question in calls)))
         if provider == GOOGLE_AI:
             return await self._ai_mode(calls)
+        if provider == GEMINI:
+            return await self._gemini(calls)
+        if provider == COPILOT:
+            return await self._copilot(calls)
         answers: list[AssistantAnswer] = []
         if provider == CHATGPT:
             answers, calls = await self._scraped(calls)
@@ -336,6 +348,55 @@ class _Run:
             for index, answer in sorted(batch.answers.items())
         ]
 
+    async def _copilot(self, calls: list[str]) -> list[AssistantAnswer]:
+        try:
+            client = paid_rankings.DataForSeoClient(self.settings, self.gate)
+        except CollectionError as error:
+            self._reject(COPILOT, error)
+            return []
+        allowed = [question for question in calls if self._acquire(COPILOT)]
+        if not allowed:
+            return []
+        batch = await bing_copilot.ask_copilot(
+            client,
+            allowed,
+            timeout_seconds=self.settings.ai_mode_timeout_seconds,
+            poll_seconds=self.settings.ai_mode_poll_seconds,
+        )
+        if batch.failed:
+            first = batch.failed[min(batch.failed)]
+            self._note(
+                COPILOT, f"{len(batch.failed)} of {len(allowed)} Copilot questions failed", first
+            )
+        return [
+            self._answer(
+                COPILOT, allowed[index], _Reply(answer.text, answer.citations), "dataforseo"
+            )
+            for index, answer in sorted(batch.answers.items())
+        ]
+
+    async def _gemini(self, calls: list[str]) -> list[AssistantAnswer]:
+        try:
+            client = paid_rankings.DataForSeoClient(self.settings, self.gate)
+        except CollectionError as error:
+            self._reject(GEMINI, error)
+            return []
+        allowed = [question for question in calls if self._acquire(GEMINI)]
+        if not allowed:
+            return []
+        batch = await llm_scraper.ask_gemini(client, allowed)
+        if batch.failed:
+            first = batch.failed[min(batch.failed)]
+            self._note(
+                GEMINI, f"{len(batch.failed)} of {len(allowed)} Gemini questions failed", first
+            )
+        return [
+            self._answer(
+                GEMINI, allowed[index], _Reply(answer.text, answer.citations), "dataforseo"
+            )
+            for index, answer in sorted(batch.answers.items())
+        ]
+
     async def _scraped(self, calls: list[str]) -> tuple[list[AssistantAnswer], list[str]]:
         if not _scraper_ready(self.settings, self.gate):
             return [], calls
@@ -343,7 +404,7 @@ class _Run:
         allowed = [question for question in calls if self._acquire(CHATGPT)]
         if not allowed:
             return [], []
-        batch = await chatgpt_scraper.ask_chatgpt(client, allowed)
+        batch = await llm_scraper.ask_chatgpt(client, allowed)
         if batch.failed:
             first = batch.failed[min(batch.failed)]
             self._note(

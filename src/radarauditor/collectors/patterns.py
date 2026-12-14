@@ -1,11 +1,3 @@
-"""Text patterns and normalisers for German business data (name, address, phone, URLs).
-
-Context: Shared by the website, directory, search and assistant collectors so that a business is
-recognised the same way everywhere.
-Input: Raw strings.
-Output: Regular expressions, normalised strings, validated URLs.
-"""
-
 import re
 from urllib.parse import urlsplit
 
@@ -42,47 +34,22 @@ _HTTP_URL_ADAPTER: TypeAdapter[HttpUrl] = TypeAdapter(HttpUrl)
 
 
 def collapse_whitespace(text: str) -> str:
-    """Replace every whitespace run with one space and strip the ends."""
     return " ".join(text.split())
 
 
 def normalise_name(name: str) -> str:
-    """Lowercase a business name, drop legal forms and collapse whitespace.
-
-    Args:
-        name: Business name as written anywhere.
-
-    Returns:
-        Comparable form, for example "dachdeckerei müller" for "Dachdeckerei Müller GmbH".
-    """
     lowered = re.sub(r"[*_`#\"„“”]", "", name.lower())
     without_forms = LEGAL_FORM_PATTERN.sub(" ", lowered)
     return collapse_whitespace(without_forms).strip(" ,.-&")
 
 
 def normalise_address(address: str) -> str:
-    """Lowercase an address line, unify street suffixes and drop separators.
-
-    Args:
-        address: Street, postal code and city in any common spelling.
-
-    Returns:
-        Comparable form, for example "hafenstr 12 48155 münster".
-    """
     lowered = STREET_SUFFIX_PATTERN.sub("str ", address.lower())
     without_separators = PUNCTUATION_PATTERN.sub(" ", lowered)
     return collapse_whitespace(without_separators)
 
 
 def normalise_phone(phone: str) -> str:
-    """Reduce a phone number to digits with a national leading 0.
-
-    Args:
-        phone: Number as written, for example "+49 (0) 251 / 123 45".
-
-    Returns:
-        Digits only, for example "025112345".
-    """
     stripped = phone.strip().replace("(0)", "")
     digits = re.sub(r"\D", "", stripped)
     if stripped.startswith("+49"):
@@ -93,14 +60,6 @@ def normalise_phone(phone: str) -> str:
 
 
 def find_phone(text: str) -> str | None:
-    """Return the first plausible German phone number, preferring labelled lines.
-
-    Args:
-        text: Multi-line text, for example a footer.
-
-    Returns:
-        The number as written, or None.
-    """
     labelled: list[str] = []
     unlabelled: list[str] = []
     for line in text.splitlines():
@@ -116,17 +75,6 @@ def find_phone(text: str) -> str | None:
 
 
 def find_address(lines: list[str]) -> dict[str, str]:
-    """Find the first postal code with city and the street written before it.
-
-    The street is taken from the same line before the postal code or, failing that, from the
-    previous line.
-
-    Args:
-        lines: Text lines, for example of a footer or a directory listing.
-
-    Returns:
-        Keys postal_code, city and, when found, street; empty when no postal code is present.
-    """
     for index, line in enumerate(lines):
         match = POSTAL_CITY_PATTERN.search(line)
         if match is None:
@@ -148,7 +96,6 @@ def _street_before(text: str) -> str | None:
 
 
 def find_urls(text: str) -> list[str]:
-    """Return the distinct http(s) URLs in a text, in order, without trailing punctuation."""
     found: list[str] = []
     for match in URL_PATTERN.finditer(text):
         url = match.group(0).rstrip(".,;:!?*")
@@ -158,7 +105,6 @@ def find_urls(text: str) -> list[str]:
 
 
 def parse_http_url(value: str) -> HttpUrl | None:
-    """Validate a string as an absolute http(s) URL; None if it is not one."""
     try:
         return _HTTP_URL_ADAPTER.validate_python(value)
     except ValidationError:
@@ -166,17 +112,6 @@ def parse_http_url(value: str) -> HttpUrl | None:
 
 
 def host_of(url: str | HttpUrl | None) -> str | None:
-    """Host name without a leading www., or None; a bare domain counts as its own host.
-
-    Search collectors record organic results as domains such as "example.de", fixtures and paid
-    providers may record full URLs; both forms resolve to the same host.
-
-    Args:
-        url: Full URL, protocol-relative URL or bare domain.
-
-    Returns:
-        The lowercase host without "www.", or None when the value names no host with a dot.
-    """
     if url is None:
         return None
     text = str(url).strip()
@@ -189,5 +124,4 @@ def host_of(url: str | HttpUrl | None) -> str | None:
 
 
 def site_key(host: str) -> str:
-    """Return the host in lowercase without a leading "www." for same-site comparison."""
     return host.lower().removeprefix("www.")

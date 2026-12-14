@@ -16,7 +16,16 @@ COMPANY_ENDPOINT = "Impressum der Website"
 RULES_FILE = Path("control") / "rules.yaml"
 PAGE_KEYS = ("url", "status_code")
 ECHO_KEYS = frozenset({*PAGE_KEYS, "start_url", "name"})
-ASSISTANT_PROVIDERS = {"k1": "chatgpt", "k2": "chatgpt", "k6": "claude", "k7": "claude"}
+ASSISTANT_PROVIDERS = {
+    "k1": "chatgpt",
+    "k2": "chatgpt",
+    "k6": "claude",
+    "k7": "claude",
+    "k8": "gemini",
+    "k9": "gemini",
+    "k10": "copilot",
+    "k11": "copilot",
+}
 DIRECTORY_WORDS = {"h1": "apple", "h2": "bing"}
 SERP_CHECKS = {"j1": "web", "j2": "web", "j4": "web", "j6": "web", "p3": "web", "p4": "web"}
 PROFILE_CHECKS = frozenset({"f1", "f2", "f4", "f5", "f7", "f8", "f13"})

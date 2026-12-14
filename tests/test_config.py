@@ -8,7 +8,7 @@ from radarauditor.errors import ConfigurationError
 
 
 def test_load_settings_reads_environment(settings: Settings, environment: Path) -> None:
-    assert str(settings.supabase_url) == "https://example.supabase.co/"
+    assert str(settings.supabase_url) == "https://supabase.example.org/"
     assert settings.supabase_service_key.get_secret_value() == "service-key-for-tests"
     assert settings.radar_work_dir == environment
     assert settings.dataforseo_eur_per_usd == 1
@@ -228,124 +228,8 @@ def test_assistant_timeout_default_and_validation(
         load_settings()
 
 
-def test_mail_triage_defaults_and_validation(
-    environment: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    defaults = load_settings()
-    assert defaults.mail_triage_batch == 5
-    assert defaults.mail_triage_claim_seconds == 900
-    assert defaults.mail_triage_timeout_seconds == 120
-    assert defaults.mail_triage_model == "sonnet"
-
-    monkeypatch.setenv("MAIL_TRIAGE_BATCH", "0")
-    assert load_settings().mail_triage_batch == 0
-
-    monkeypatch.setenv("MAIL_TRIAGE_BATCH", "-1")
-    monkeypatch.setenv("MAIL_TRIAGE_TIMEOUT_SECONDS", "0")
-    with pytest.raises(ConfigurationError) as caught:
-        load_settings()
-    assert "MAIL_TRIAGE_BATCH" in str(caught.value)
-    assert "MAIL_TRIAGE_TIMEOUT_SECONDS" in str(caught.value)
-
-
-@pytest.mark.parametrize(
-    ("values", "variable"),
-    [
-        ({"MAIL_TRIAGE_BATCH": "51", "MAIL_TRIAGE_TIMEOUT_SECONDS": "60"}, "MAIL_TRIAGE_BATCH"),
-        (
-            {"MAIL_TRIAGE_BATCH": "0", "MAIL_TRIAGE_CLAIM_SECONDS": "29"},
-            "MAIL_TRIAGE_CLAIM_SECONDS",
-        ),
-        ({"MAIL_TRIAGE_CLAIM_SECONDS": "3601"}, "MAIL_TRIAGE_CLAIM_SECONDS"),
-    ],
-)
-def test_mail_triage_bounds(
-    environment: Path, monkeypatch: pytest.MonkeyPatch, values: dict[str, str], variable: str
-) -> None:
-    for name, value in values.items():
-        monkeypatch.setenv(name, value)
-
-    with pytest.raises(ConfigurationError) as caught:
-        load_settings()
-
-    assert [part.split(" (")[0] for part in str(caught.value).split(": ", 1)[1].split(", ")] == [
-        variable
-    ]
-
-
-def test_a_batch_may_take_at_most_one_hour(
-    environment: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("MAIL_TRIAGE_BATCH", "31")
-    monkeypatch.setenv("MAIL_TRIAGE_TIMEOUT_SECONDS", "120")
-    monkeypatch.setenv("MAIL_TRIAGE_CLAIM_SECONDS", "3600")
-
-    with pytest.raises(ConfigurationError, match=r"MAIL_TRIAGE_TIMEOUT_SECONDS \(.*3600"):
-        load_settings()
-
-
-def test_a_claim_ends_after_the_answer_time(
-    environment: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("MAIL_TRIAGE_CLAIM_SECONDS", "60")
-
-    with pytest.raises(ConfigurationError, match="MAIL_TRIAGE_CLAIM_SECONDS"):
-        load_settings()
-
-
 def test_alive_file_defaults_to_the_work_dir(settings: Settings, environment: Path) -> None:
     assert settings.worker_alive_file == environment / "worker-alive"
-
-
-def test_cockpit_assistant_defaults(environment: Path) -> None:
-    defaults = load_settings()
-
-    assert defaults.cockpit_assistant_poll_seconds == 10
-    assert defaults.cockpit_assistant_timeout_seconds == 120
-    assert defaults.cockpit_assistant_model == "sonnet"
-    assert defaults.speech_url is None
-    assert defaults.speech_timeout_seconds == 60
-
-
-def test_cockpit_assistant_can_be_switched_off_and_pointed_at_the_speech_service(
-    environment: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("COCKPIT_ASSISTANT_POLL_SECONDS", "0")
-    monkeypatch.setenv("SPEECH_URL", "http://host.docker.internal:8090")
-
-    settings = load_settings()
-
-    assert settings.cockpit_assistant_poll_seconds == 0
-    assert str(settings.speech_url) == "http://host.docker.internal:8090/"
-
-
-@pytest.mark.parametrize(
-    ("values", "variable"),
-    [
-        ({"COCKPIT_ASSISTANT_POLL_SECONDS": "-1"}, "COCKPIT_ASSISTANT_POLL_SECONDS"),
-        ({"COCKPIT_ASSISTANT_TIMEOUT_SECONDS": "0"}, "COCKPIT_ASSISTANT_TIMEOUT_SECONDS"),
-        ({"SPEECH_TIMEOUT_SECONDS": "0"}, "SPEECH_TIMEOUT_SECONDS"),
-        ({"SPEECH_URL": "kein-link"}, "SPEECH_URL"),
-    ],
-)
-def test_cockpit_assistant_bounds(
-    environment: Path, monkeypatch: pytest.MonkeyPatch, values: dict[str, str], variable: str
-) -> None:
-    for name, value in values.items():
-        monkeypatch.setenv(name, value)
-
-    with pytest.raises(ConfigurationError, match=variable):
-        load_settings()
-
-
-def test_one_request_is_finished_before_the_crm_hands_it_out_again(
-    environment: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("SPEECH_TIMEOUT_SECONDS", "120")
-    monkeypatch.setenv("COCKPIT_ASSISTANT_TIMEOUT_SECONDS", "300")
-
-    with pytest.raises(ConfigurationError, match=r"COCKPIT_ASSISTANT_TIMEOUT_SECONDS \(.*600"):
-        load_settings()
 
 
 def test_audit_manager_defaults_to_on_with_a_three_hour_limit(

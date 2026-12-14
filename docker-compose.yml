@@ -10,6 +10,7 @@ x-worker: &worker
     - CLAUDE_CONFIG_DIR=/home/radar/.claude
     - SUPABASE_URL
     - SUPABASE_SERVICE_KEY
+    - SUPABASE_ROLE_TOKEN
     - GOOGLE_API_KEY
     - BROWSER_CHANNEL
     - EVENT_ENDPOINT
@@ -26,7 +27,8 @@ x-worker: &worker
     - OPENAI_API_KEY
     - OPENAI_MODEL
     - CLAUDE_MODEL
-    - CLAUDE_CODE_OAUTH_TOKEN
+    - ANTHROPIC_API_KEY
+    - ANTHROPIC_EUR_PER_USD
     - CLAUDE_PARALLEL_QUESTIONS
     - ASSISTANT_TIMEOUT_SECONDS
     - CHATGPT_WINDOWS
@@ -54,22 +56,10 @@ x-worker: &worker
     - AUDIT_MANAGER_MODEL
     - REPAIR_TIMEOUT_SECONDS
     - REPORT_SHOW_COSTS
-    - MAIL_TRIAGE_BATCH
-    - MAIL_TRIAGE_TIMEOUT_SECONDS
-    - MAIL_TRIAGE_CLAIM_SECONDS
-    - MAIL_TRIAGE_MODEL
-    - SPEECH_URL
-    - SPEECH_TIMEOUT_SECONDS
-    - COCKPIT_ASSISTANT_POLL_SECONDS
-    - COCKPIT_ASSISTANT_TIMEOUT_SECONDS
-    - COCKPIT_ASSISTANT_MODEL
   volumes:
     - browser-profile:/data/browser-profile
-    - claude-login:/home/radar/.claude
     - work:/data/work
     - ${PROJECT_DIR:-.}:/project
-  extra_hosts:
-    - "host.docker.internal:host-gateway"
   hostname: radarauditor
   shm_size: 1gb
 
@@ -90,5 +80,4 @@ services:
 
 volumes:
   browser-profile:
-  claude-login:
   work:

@@ -1,17 +1,3 @@
-"""Run an apply job: perform every approved change of an order and record each outcome.
-
-Context: decide_change queues one apply job per order when Daniel approves a draft. WordPress
-changes go through the REST API with the stored application password; search engine titles and
-descriptions through Rank Math or Yoast when available. Business Profile changes need the
-customer's grant and the operator's Google authorisation, otherwise they fail with "Kein Zugriff
-auf das Unternehmensprofil". Targets without an automatic way (manual:, JSON-LD markup, no search
-engine plugin) are stored as manual with a reason starting "Manuell umsetzen:", so the app lists
-them as to-dos for the operator. Every action is logged to events.
-Input: Claimed apply job with order_id.
-Output: Changes applied, manual or failed with error text, events optimization.applied / .manual /
-.failed.
-"""
-
 import logging
 from dataclasses import dataclass
 
@@ -56,8 +42,6 @@ ERROR_LIMIT = 500
 
 @dataclass
 class _Session:
-    """Clients made on first use, so an order without WordPress changes never reads the password."""
-
     access: CustomerAccess | None
     repositories: Repositories
     settings: Settings
@@ -70,21 +54,18 @@ class _Session:
     _token_error: str | None = None
 
     def wordpress(self) -> WordPressClient | None:
-        """The customer's WordPress client, or None without stored access."""
         if not self._wordpress_loaded:
             self._wordpress = wordpress_client(self.access, self.repositories, self.transport)
             self._wordpress_loaded = True
         return self._wordpress
 
     async def seo_plugin(self, client: WordPressClient) -> SeoPlugin | None:
-        """The active search engine plugin, read once per job."""
         if not self._plugin_loaded:
             self._plugin = await client.seo_plugin()
             self._plugin_loaded = True
         return self._plugin
 
     async def google_token(self) -> str:
-        """Access token for the Business Profile, or raise with the fixed German reason."""
         if self._token is not None:
             return self._token
         if self._token_error is None:
@@ -99,14 +80,11 @@ class _Session:
         raise OptimizationError(self._token_error)
 
 
-class ManualChangeError(Exception):
-    """The change has no automatic way; the message says what to do by hand."""
+class ManualChangeError(Exception): ...
 
 
 @dataclass(frozen=True)
 class ChangeOutcome:
-    """How one approved change ended: applied, manual or failed, with the stored error text."""
-
     status: OptimizationChangeStatus
     error: str | None = None
 
@@ -155,11 +133,6 @@ async def _apply_profile(target: Target, value: str, session: _Session) -> None:
 
 
 async def apply_change(change: OptimizationChange, session: _Session) -> ChangeOutcome:
-    """Perform one approved change.
-
-    Returns:
-        Applied without error; manual with "Manuell umsetzen: <what to do>"; failed with the reason.
-    """
     try:
         target = parse_target(change.target)
         if target.system is System.MANUAL:
@@ -202,24 +175,6 @@ async def apply_order(
     settings: Settings,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> dict[OptimizationChangeStatus, int]:
-    """Perform every approved change of the job's order; the caller marks the job done.
-
-    A change without an automatic way is stored as manual, one that cannot be performed as
-    failed with its reason; the job still succeeds.
-
-    Args:
-        job: Claimed apply job with order_id.
-        repositories: Database access.
-        settings: OAuth client for the Business Profile.
-        transport: Replaces the WordPress network in tests.
-
-    Returns:
-        Number of changes per outcome.
-
-    Raises:
-        OptimizationError: If the job has no order id.
-        StorageError: If the changes or the access cannot be read or an outcome cannot be stored.
-    """
     if job.order_id is None:
         raise OptimizationError(f"apply job {job.id} has no order id")
     changes = repositories.optimization_changes(job.order_id, OptimizationChangeStatus.APPROVED)

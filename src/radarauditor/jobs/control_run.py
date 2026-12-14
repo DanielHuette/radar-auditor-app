@@ -214,7 +214,7 @@ async def control_audit(
         answers,
     )
     by_id = {result.check_id: result for result in pending}
-    with claude_code.counting_usage(_usage_book(audit_id, repositories)):
+    with claude_code.counting_usage(_usage_book(audit_id, repositories, settings)):
         step_verdicts, step_wait = await _examine_steps(
             audit_id, raw, by_step, pending, settings, repositories, feedback, ask
         )
@@ -415,14 +415,16 @@ def _open(results: list[CheckResult]) -> list[CheckResult]:
     ]
 
 
-def _usage_book(audit_id: UUID, repositories: Repositories) -> claude_code.UsageSink:
-    def book(tokens_in: int, tokens_out: int) -> None:
+def _usage_book(
+    audit_id: UUID, repositories: Repositories, settings: Settings
+) -> claude_code.UsageSink:
+    def book(tokens_in: int, tokens_out: int, cost_usd: Decimal) -> None:
         repositories.add_audit_cost(
             audit_id,
             Source.CLAUDE.value,
             CONTROL_SERVICE,
             calls=1,
-            cost=Decimal(0),
+            cost=cost_usd * settings.anthropic_eur_per_usd,
             tokens_in=tokens_in,
             tokens_out=tokens_out,
         )

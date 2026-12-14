@@ -1,8 +1,3 @@
--- Cost estimate before an audit starts, the verdict on it, and the social media measurement of the audit.
--- Context: the collector prices the planned requests from the real quantities (keywords, questions times repeats, competitors, social accounts) and the unit prices, compares them with the remaining credit of DataForSEO and Apify and the monthly caps, and stores the result here; the app shows it before and next to the real costs. An audit whose estimate is not covered does not start.
--- Input: migrations 001-020. | Output: table audit_estimates, columns audits.estimate_status, audits.estimate_note, audits.social.
--- Every statement is guarded, so running the file twice changes nothing.
-
 create table if not exists public.audit_estimates (
   audit_id uuid not null references public.audits(id) on delete cascade,
   source text not null,
