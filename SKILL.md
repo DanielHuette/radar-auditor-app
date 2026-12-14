@@ -1,6 +1,6 @@
 ---
 name: radarauditor-audit
-description: Führt ein komplettes Sichtbarkeits-Audit des RadarAuditor selbst aus – von der gestarteten Prüfung in der App über alle 62 Prüfungen (nach Anbietern geordnet) und die Kontrolle jeder Prüfung bis zu Auswertung, Handlungsempfehlung und PDF. Nutzen bei jedem Audit, bei „Audit starten“, „audit für <Webseite>“, „RadarAuditor-Audit“ oder wenn in der App ein Audit gestartet wurde.
+description: Führt ein komplettes Sichtbarkeits-Audit des RadarAuditor selbst aus – von der gestarteten Prüfung in der App über alle 70 Prüfungen (nach Anbietern geordnet) und die Kontrolle jeder Prüfung bis zu Auswertung, Handlungsempfehlung und PDF. Nutzen bei jedem Audit, bei „Audit starten“, „audit für <Webseite>“, „RadarAuditor-Audit“ oder wenn in der App ein Audit gestartet wurde.
 ---
 
 # RadarAuditor – Audit selbst ausführen
@@ -58,15 +58,15 @@ Je bezahltem Abruf mit den Preisen aus `Dokumentation\audit_ablauf.md`. In `audi
 ### 4. Probeabruf je bezahltem Messweg
 Mit dem Betriebsnamen oder dem Hauptsuchbegriff. Prüfe selbst: Stehen die erwarteten Felder in der Antwort? Passt sie zur Frage? Bei der Google-Suche steht die echte Adresse eines Treffers in `breadcrumb` oder `website_name`; stehen bei allen Treffern dieselben Domains, ist die Antwort falsch gelesen.
 
-### 5. Messungen: 62 Prüfungen nach Anbietern
+### 5. Messungen: 70 Prüfungen nach Anbietern
 Jede Messung schreibt einen Messbericht (gültig oder ungültig mit Grund). Ungültig heißt: betroffene Prüfungen „nicht gemessen“ mit diesem Grund.
 
 | Anbieter | Prüfungen | Anzahl |
 |---|---|---|
-| Google | a2 a4 a7 a11 a12 a13 b5 c4 c12 f1 f2 f4 f5 f7 f8 f13 g1 g2 i1 j1 j2 j3 j4 j5 j6 j8 j9 m1 m2 | 29 |
-| Bing | a14 b3 b4 b10 b11 b12 b13 b14 b15 b16 b17 b18 b19 b20 b21 b22 h2 j7 | 18 |
+| Google | a2 a4 a12 a11 a13 a7 b5 b23 c4 i1 f1 f2 f4 f5 f7 f8 f13 g1 g2 j1 j2 j3 j4 j5 j6 k8 k9 j8 c12 j9 m1 m2 | 32 |
+| Bing | a14 b10 b11 b12 b13 b14 b15 b3 b4 b16 b17 b18 b19 b20 b21 b22 b24 b25 j7 h2 k10 k11 | 22 |
 | Apple | h1 | 1 |
-| OpenAI (ChatGPT) | a15 a16 k1 k2 | 4 |
+| OpenAI (ChatGPT) | a15 a16 k1 k2 m3 | 5 |
 | Anthropic (Claude) | a17 a18 k6 k7 | 4 |
 | Google Ads | p1 p3 p4 p5 | 4 |
 | Meta Ads | p2 p6 | 2 |
