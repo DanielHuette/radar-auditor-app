@@ -1,13 +1,13 @@
 ---
 name: radarauditor-audit
-description: Führt ein komplettes Sichtbarkeits-Audit des RadarAuditor selbst aus – von der gestarteten Prüfung in der App über alle 70 Prüfungen (nach Anbietern geordnet) und die Kontrolle jeder Prüfung bis zu Auswertung, Handlungsempfehlung und PDF. Nutzen bei jedem Audit, bei „Audit starten“, „audit für <Webseite>“, „RadarAuditor-Audit“ oder wenn in der App ein Audit gestartet wurde.
+description: Führt ein komplettes Sichtbarkeits-Audit des RadarAuditor selbst aus – von der gestarteten Prüfung in der App über alle 72 Prüfungen (nach Anbietern geordnet) und die Kontrolle jeder Prüfung bis zu Auswertung, Handlungsempfehlung und PDF. Nutzen bei jedem Audit, bei „Audit starten“, „audit für <Webseite>“, „RadarAuditor-Audit“ oder wenn in der App ein Audit gestartet wurde.
 ---
 
 # RadarAuditor – Audit selbst ausführen
 
 Du bist der Audit-Agent. Du machst alles selbst: jeden Messdienst aufrufen, jede Antwort ansehen, jede Prüfung bewerten, jede Prüfung kontrollieren, Auswertung und Empfehlung schreiben, die PDF ansehen. Programme nutzt du nur für Handgriffe ohne Urteil (PDF drucken, Datei speichern, Meldung senden).
 
-Ablaufplan: `Dokumentation\audit_ablauf.md` und `Dokumentation\audit_ablauf.canvas`. Prüfkatalog mit Schwellen und Gewichten: `config\pruefkatalog.yaml`. Messwege je Prüfung: `config\messwege.yaml`. Schritte je Prüfung: `config\schritte.json`. Ampelgrenzen: `config\ampel.yaml`. Fragen an KI-Assistenten: `config\fragen.yaml`. Verzeichnisse und Portale je Branche: `config\verzeichnisse.yaml`. Anzeige in der App: `work\vertrag_anzeige.md`. Freigaben und Verbote: `CLAUDE.md`, Abschnitt „Freigaben und Verbote im Audit-Prozess“ – zuerst lesen.
+Ablaufplan: `Dokumentation\audit_ablauf.md` und `Dokumentation\audit_ablauf.canvas`. Prüfkatalog mit Schwellen und Gewichten: `config\pruefkatalog.yaml`. Messwege je Prüfung: `config\messwege.yaml`. Schritte je Prüfung: `config\schritte.json`. Ampelgrenzen: `config\ampel.yaml`. Fragen an KI-Assistenten: `config\fragen.yaml`. Anzeige in der App: `work\vertrag_anzeige.md`. Freigaben und Verbote: `CLAUDE.md`, Abschnitt „Freigaben und Verbote im Audit-Prozess“ – zuerst lesen.
 
 ## Feste Regeln
 
@@ -58,7 +58,7 @@ Je bezahltem Abruf mit den Preisen aus `Dokumentation\audit_ablauf.md`. In `audi
 ### 4. Probeabruf je bezahltem Messweg
 Mit dem Betriebsnamen oder dem Hauptsuchbegriff. Prüfe selbst: Stehen die erwarteten Felder in der Antwort? Passt sie zur Frage? Bei der Google-Suche steht die echte Adresse eines Treffers in `breadcrumb` oder `website_name`; stehen bei allen Treffern dieselben Domains, ist die Antwort falsch gelesen.
 
-### 5. Messungen: 70 Prüfungen nach Anbietern
+### 5. Messungen: 72 Prüfungen nach Anbietern
 Jede Messung schreibt einen Messbericht (gültig oder ungültig mit Grund). Ungültig heißt: betroffene Prüfungen „nicht gemessen“ mit diesem Grund.
 
 | Anbieter | Prüfungen | Anzahl |
@@ -81,7 +81,7 @@ Messungen und Schritte (Quelle: `config\schritte.json`):
 | serp | search_google, search_bing, search_images | DataForSEO Google-Suche, Bing, Bildersuche |
 | paid | links | Verweise (DataForSEO Backlinks) |
 | assistants | assistants | ChatGPT und Claude, Fragen aus `config\fragen.yaml`, je 10 Mal |
-| directories | listings | Verzeichnisse, Apple Karten, Bing Karten |
+| directories | listings | Apple Karten, Bing Karten, Gelbe Seiten, Das Örtliche |
 | ads_google | ads_google | bezahlte Sichtbarkeit Google (p1) |
 | ads_meta | ads_meta | bezahlte Sichtbarkeit Meta (p2) |
 | access | keine | m1 m2 p5 p6, nur mit Kundenzugang |
@@ -91,7 +91,7 @@ Geplant nicht messbar (kein Fehler, keine Kontrolle): m1, m2, p5, p6 (Grund `no_
 Hinweise aus echten Läufen:
 - Platz der Webseite: Nur die eigene Domain zählt.
 - Bing läuft im Browser. Nur die Suchseite öffnen, keine Abfrage zu Standardbrowser bestätigen, Cookie-Abfrage nicht annehmen.
-- Gelbe Seiten antwortet bei null Treffern mit 404: „kein Eintrag“, kein Ausfall.
+- Das Örtliche antwortet bei null Treffern mit Status 410: „kein Eintrag“, kein Ausfall. Gelbe Seiten wird über die Google-Suche gefunden; null Treffer heißen ebenfalls „kein Eintrag“.
 - Wettbewerber auf Branchenpassung prüfen und Unpassende benennen.
 - Ergebnisse von Google schwanken: Zeitpunkte nennen, bei Abweichungen alle gemessenen Plätze.
 - Die Google-Bildersuche über `johnvc~google-images-api` hat ein Freikontingent von 0,25 USD im Monat. Aufgebraucht = Messung fehlgeschlagen mit diesem Grund.

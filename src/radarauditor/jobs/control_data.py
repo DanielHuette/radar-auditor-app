@@ -26,7 +26,7 @@ ASSISTANT_PROVIDERS = {
     "k10": "copilot",
     "k11": "copilot",
 }
-DIRECTORY_WORDS = {"h1": "apple", "h2": "bing"}
+DIRECTORY_WORDS = {"h1": "apple", "h2": "bing", "h3": "gelbe seiten", "h4": "das örtliche"}
 SERP_CHECKS = {"j1": "web", "j2": "web", "j4": "web", "j6": "web", "p3": "web", "p4": "web"}
 PROFILE_CHECKS = frozenset({"f1", "f2", "f4", "f5", "f7", "f8", "f13"})
 START_SITE = ("start_url",)
@@ -475,8 +475,7 @@ def _assistant_data(check_id: str, raw: RawAudit) -> Data:
 
 def _directory_data(check_id: str, raw: RawAudit) -> Data:
     word = DIRECTORY_WORDS[check_id]
-    matching = [hit for hit in raw.directories if word in hit.directory.casefold()]
-    hits = matching or raw.directories
+    hits = [hit for hit in raw.directories if word in hit.directory.casefold()]
     records = [hit.model_dump(mode="json") for hit in hits]
     return _single({"business": _business(raw)}, ("directories",), records)
 

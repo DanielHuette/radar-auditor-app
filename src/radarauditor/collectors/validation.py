@@ -53,7 +53,7 @@ STEP_ADS_GOOGLE = "ads_google"
 STEP_ADS_META = "ads_meta"
 GOOGLE_ADS_FORMAT_REASON = "nicht gemessen: Antwortformat unbestätigt"
 META_ADS_FORMAT_REASON = "nicht gemessen: Ausgabeformat noch nicht an echtem Abruf bestätigt"
-NO_LISTINGS_REASON = "Weder Apple Karten noch Bing Karten haben eine Antwort geliefert"
+NO_LISTINGS_REASON = "Karten und Verzeichnisse haben keine Antwort geliefert"
 
 STEP_MEASUREMENTS: dict[str, tuple[str, str | None]] = {
     STEP_WEBSITE: ("crawler", None),
@@ -81,6 +81,8 @@ CHECK_STEPS: dict[str, tuple[str, ...]] = {
     "j8": (STEP_IMAGE_SEARCH,),
     "h1": (STEP_LISTINGS,),
     "h2": (STEP_LISTINGS,),
+    "h3": (STEP_LISTINGS,),
+    "h4": (STEP_LISTINGS,),
     "p1": (STEP_ADS_GOOGLE,),
     "p2": (STEP_ADS_META,),
     "j5": (STEP_LINKS,),
@@ -387,10 +389,14 @@ def validate_assistants(
 
 
 def validate_listings(hits: list[DirectoryHit]) -> MeasurementRecord:
-    answered = [hit for hit in hits if hit.found or hit.delivered != 0]
-    problems = [] if answered else [NO_LISTINGS_REASON]
+    problems = [] if any(hit.answered for hit in hits) else [NO_LISTINGS_REASON]
     return _record(
-        STEP_LISTINGS, "Apple Karten, Bing Karten", "Apify", STATUS_OK, len(hits), problems
+        STEP_LISTINGS,
+        "Apple Karten, Bing Karten, Gelbe Seiten, Das Örtliche",
+        "Apify, Website",
+        STATUS_OK,
+        len(hits),
+        problems,
     )
 
 

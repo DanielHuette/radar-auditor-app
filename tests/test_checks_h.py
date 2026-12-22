@@ -8,6 +8,8 @@ from radarauditor.scoring.checks.h_verzeichnisse import run
 THRESHOLDS: dict[str, dict[str, float | int | str]] = {
     "h1": {},
     "h2": {},
+    "h3": {},
+    "h4": {},
 }
 
 
@@ -168,3 +170,25 @@ def test_listing_compared_with_footer_without_place(raw_audit_full: RawAudit) ->
     outcome, measured = run("h2", raw, {})
     assert outcome is CheckOutcome.PARTIAL
     assert measured["listings"]["Bing Places"]["mismatches"] == ["address"]
+
+
+@pytest.mark.parametrize(
+    ("check_id", "directory"), [("h3", "Gelbe Seiten"), ("h4", "Das Örtliche")]
+)
+def test_a_search_without_hits_is_a_missing_entry_in_the_phone_directories(
+    raw_audit_full: RawAudit, check_id: str, directory: str
+) -> None:
+    empty = DirectoryHit(
+        directory=directory,
+        found=False,
+        listing_url=None,
+        name=None,
+        address=None,
+        phone=None,
+        delivered=0,
+        search_text="Muster, Münster",
+    )
+    assert run(check_id, _with_hits(raw_audit_full, [empty]), {})[0] is CheckOutcome.FAILED
+    assert run(check_id, _with_hits(raw_audit_full, []), {})[1] == {
+        "reason": "directory_not_checked"
+    }

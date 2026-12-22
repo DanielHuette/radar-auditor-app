@@ -16,7 +16,6 @@ KATJA = Target(
     postal_code="48143",
     phone="0251 123456",
     website="https://www.katjakarsch.de/",
-    industry="kunst_kreativ",
 )
 
 
@@ -43,51 +42,61 @@ def finders(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         asked.append("bing")
         return _hit("Bing Places", False)
 
-    async def never(*arguments: object) -> object:
-        raise AssertionError("this finder is switched off")
+    async def gelbe_seiten(*arguments: object) -> DirectoryHit:
+        asked.append("gelbe_seiten")
+        return _hit("Gelbe Seiten", True)
+
+    async def das_oertliche(*arguments: object) -> DirectoryHit:
+        asked.append("das_oertliche")
+        return _hit("Das Örtliche", False)
 
     monkeypatch.setattr(map_listings, "find_apple", apple)
     monkeypatch.setattr(map_listings, "find_bing", bing)
-    monkeypatch.setattr(listings, "find_wikidata", never)
-    monkeypatch.setattr(listings, "find_portals", never)
-    monkeypatch.setattr(listings, "collect_listings", never)
+    monkeypatch.setattr(map_listings, "find_gelbe_seiten", gelbe_seiten)
+    monkeypatch.setattr(map_listings, "find_das_oertliche", das_oertliche)
     return asked
 
 
-async def test_only_apple_and_bing_are_asked(
+async def test_both_maps_and_both_directories_are_asked(
     finders: list[str], collector_settings: Settings, open_gate: SourceGate
 ) -> None:
     settings = collector_settings.model_copy(update={"apify_token": SecretStr("token")})
 
     result = await map_listings.collect_map_listings(settings, open_gate, KATJA)
 
-    assert finders == ["apple", "bing"]
+    assert finders == ["apple", "bing", "gelbe_seiten", "das_oertliche"]
     assert [(hit.directory, hit.found) for hit in result.hits] == [
         ("Apple Maps", True),
         ("Bing Places", False),
+        ("Gelbe Seiten", True),
+        ("Das Örtliche", False),
     ]
     assert [(status.route, status.ok) for status in result.routes] == [
         (listings.APPLE_ROUTE, True),
         (listings.BING_ROUTE, True),
+        ("gelbe_seiten", True),
+        ("das_oertliche", True),
     ]
 
 
-async def test_without_a_token_both_routes_are_suspended_with_the_reason(
+async def test_without_a_token_only_the_free_directory_is_asked(
     finders: list[str], collector_settings: Settings, open_gate: SourceGate
 ) -> None:
     settings = collector_settings.model_copy(update={"apify_token": None})
 
     result = await map_listings.collect_map_listings(settings, open_gate, KATJA)
 
-    assert finders == []
-    assert result.hits == []
+    assert finders == ["das_oertliche"]
+    assert [hit.directory for hit in result.hits] == ["Das Örtliche"]
     assert [(status.route, status.ok, status.reason) for status in result.routes] == [
         (listings.APPLE_ROUTE, None, listings.NO_TOKEN),
         (listings.BING_ROUTE, None, listings.NO_TOKEN),
+        ("gelbe_seiten", None, listings.NO_TOKEN),
+        ("das_oertliche", True, None),
     ]
 
 
-async def test_with_apify_switched_off_both_routes_are_suspended_with_the_reason(
+async def test_with_apify_switched_off_the_paid_routes_are_suspended_with_the_reason(
     finders: list[str], collector_settings: Settings
 ) -> None:
     settings = collector_settings.model_copy(update={"apify_token": SecretStr("token")})
@@ -96,11 +105,11 @@ async def test_with_apify_switched_off_both_routes_are_suspended_with_the_reason
 
     result = await map_listings.collect_map_listings(settings, gate, KATJA)
 
-    assert finders == []
-    assert [status.reason for status in result.routes] == [listings.APIFY_OFF] * 2
+    assert finders == ["das_oertliche"]
+    assert [status.reason for status in result.routes] == [listings.APIFY_OFF] * 3 + [None]
 
 
-async def test_a_failed_route_does_not_stop_the_other_and_names_its_reason(
+async def test_a_failed_route_does_not_stop_the_others_and_names_its_reason(
     finders: list[str],
     collector_settings: Settings,
     open_gate: SourceGate,
@@ -117,5 +126,11 @@ async def test_a_failed_route_does_not_stop_the_other_and_names_its_reason(
     assert [(status.route, status.ok, status.reason) for status in result.routes] == [
         (listings.APPLE_ROUTE, False, "Apple Maps: Actor failed"),
         (listings.BING_ROUTE, True, None),
+        ("gelbe_seiten", True, None),
+        ("das_oertliche", True, None),
     ]
-    assert [hit.directory for hit in result.hits] == ["Bing Places"]
+    assert [hit.directory for hit in result.hits] == [
+        "Bing Places",
+        "Gelbe Seiten",
+        "Das Örtliche",
+    ]

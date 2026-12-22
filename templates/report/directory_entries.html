@@ -38,19 +38,6 @@
   {% endfor %}
 </section>
 
-{% if report.unchecked %}
-<section>
-  <h2>Ohne Messung: bitte selbst nachsehen</h2>
-  {% for task in report.unchecked %}
-  <div class="finding keep-together">
-    <h3>{{ task.directory }}</h3>
-    {% if task.signup_url %}<p><span class="label">Hier eintragen:</span> {{ task.signup_url }}</p>{% endif %}
-    {% if task.note %}<p><span class="label">Hinweis:</span> {{ task.note }}</p>{% endif %}
-  </div>
-  {% endfor %}
-</section>
-{% endif %}
-
 <section class="keep-together">
   <h2>Vorsicht bei Angeboten</h2>
   <p>Grundeinträge sind kostenlos. Nach einem Eintrag melden sich oft Verkäufer mit bezahlten Paketen oder es kommen Schreiben, die wie Rechnungen aussehen. Nichts davon ist für die Sichtbarkeit nötig; bitte nichts unterschreiben oder bezahlen, ohne Rücksprache.</p>

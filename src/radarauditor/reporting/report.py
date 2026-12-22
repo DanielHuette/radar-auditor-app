@@ -51,6 +51,7 @@ from radarauditor.scoring.catalog import (
     load_catalogue,
 )
 from radarauditor.scoring.checks.common import ceiling_outcome, number
+from radarauditor.scoring.checks.h_verzeichnisse import MISMATCH_LABEL
 from radarauditor.scoring.evaluator import POINTS, area_scores, total_score
 
 logger = logging.getLogger(__name__)
@@ -64,6 +65,7 @@ LABELS_FILE = "labels.yaml"
 SALES_FILE_PREFIX = "Auswertung"
 RECOMMENDATION_FILE_PREFIX = "Empfehlung"
 PAID_CHECKS = ("p1", "p2", "p3", "p4")
+PHONE_DIRECTORY_CHECKS = ("h3", "h4")
 UNRATED_OUTCOMES = (CheckOutcome.SKIPPED, CheckOutcome.NOT_APPLICABLE)
 SHORT_REASON_CHARS = 200
 SHORT_REASON_SUFFIX = "… (vollständig unter „Was nicht gemessen wurde“)"
@@ -136,6 +138,7 @@ class ReportLabels(BaseModel):
     reasons: dict[str, str] = Field(default_factory=dict)
     outcomes: dict[str, str] = Field(default_factory=dict)
     paid_visibility: dict[str, str] = Field(default_factory=dict)
+    phone_directories: dict[str, str] = Field(default_factory=dict)
     cost_sources: dict[str, str] = Field(default_factory=dict)
     cost_services: dict[str, str] = Field(default_factory=dict)
     notes: dict[str, str] = Field(default_factory=dict)
@@ -274,6 +277,7 @@ class SalesReport(BaseModel):
     open_groups: list[OpenGroup] = Field(default_factory=list)
     verdicts: list[VerdictLine] = Field(default_factory=list)
     paid_visibility: list[PaidLine] = Field(default_factory=list)
+    phone_directories: list[PaidLine] = Field(default_factory=list)
     assistants: list[AssistantLine] = Field(default_factory=list)
     comparison_note: str | None = None
     costs: CostStatement | None = None
@@ -674,6 +678,48 @@ def paid_lines(
     return lines
 
 
+def phone_directory_lines(
+    results: list[CheckResult], catalogue: Catalogue, labels: ReportLabels
+) -> list[PaidLine]:
+    names = {check.id: check.name for area in catalogue.areas for check in area.checks}
+    by_id = {result.check_id: result for result in results}
+    texts = labels.phone_directories
+    lines: list[PaidLine] = []
+    for check_id in PHONE_DIRECTORY_CHECKS:
+        result = by_id.get(check_id)
+        if result is None or is_planned(result):
+            continue
+        measured = result.outcome is not CheckOutcome.NOT_MEASURABLE
+        if measured:
+            text = _phone_directory_text(result, texts)
+        else:
+            code = str(result.measured.get("reason", ""))
+            reason = short_reason(reason_text(code, result, labels))
+            text = texts["not_measured"].format(reason=reason)
+        lines.append(
+            PaidLine(
+                check_id=check_id, name=names.get(check_id, check_id), text=text, measured=measured
+            )
+        )
+    return lines
+
+
+def _phone_directory_text(result: CheckResult, texts: dict[str, str]) -> str:
+    if result.outcome is CheckOutcome.FAILED:
+        return texts["missing"]
+    listings = result.measured.get("listings")
+    entries = list(listings.values()) if isinstance(listings, dict) else []
+    wrong = [
+        MISMATCH_LABEL[field]
+        for entry in entries
+        if isinstance(entry, dict)
+        for field in entry.get("mismatches", [])
+    ]
+    if not wrong:
+        return texts["matching"]
+    return texts["mismatch"].format(fields=" und ".join(wrong))
+
+
 def _paid_text(check_id: str, measured: dict[str, object], labels: ReportLabels) -> str:
     texts = labels.paid_visibility
     if check_id == "p1":
@@ -1018,6 +1064,7 @@ def sales_report_context(
         open_groups=group_open_checks(open_lines),
         verdicts=verdict_lines(bundle.results, catalogue, labels),
         paid_visibility=paid_lines(bundle.results, catalogue, labels),
+        phone_directories=phone_directory_lines(bundle.results, catalogue, labels),
         assistants=assistant_lines(raw, labels),
         comparison_note=comparison_note(raw, bundle.results, catalogue, labels),
         customer_name=customer.name,

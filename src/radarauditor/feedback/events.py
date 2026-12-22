@@ -77,7 +77,7 @@ MEASUREMENT_LABELS = {
     "place": "Google-Profil",
     "links": "Verweise anderer Websites",
     "assistants": "KI-Antworten",
-    "listings": "Karten-Einträge (Apple, Bing)",
+    "listings": "Einträge (Apple Karten, Bing, Gelbe Seiten, Das Örtliche)",
     "ads_google": "Google-Anzeigen",
     "ads_meta": "Facebook- und Instagram-Anzeigen",
 }
@@ -162,7 +162,6 @@ CODE_REASONS = {
     "no_reference_facts": "Es fehlen Vergleichsdaten",
     "no_review_counts": "Die Zahl der Bewertungen fehlt",
     "no_review_dates": "Die Daten der Bewertungen fehlen",
-    "no_review_platforms_checked": "Die Bewertungsportale wurden nicht abgefragt",
     "no_review_texts": "Die Texte der Bewertungen fehlen",
     "no_reviews": "Es liegen keine Bewertungen vor",
     "no_search_console": "Es liegen keine Daten der Search Console vor",

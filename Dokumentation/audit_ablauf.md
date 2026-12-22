@@ -74,7 +74,7 @@ Alle Messungen im Einzelnen stehen unten. Alle laufen gleichzeitig an; nur Verli
 
 ### 7 · Bewerten
 
-- 70 Prüfungen in 6 Bereichen (Google 32, Bing und Copilot 22, Apple 1, ChatGPT 5, Claude 4, Bezahlte Sichtbarkeit 6 mit Google Ads 4 und Meta Ads 2) aus `config\pruefkatalog.yaml`. Das Programm bewertet jede Prüfung anhand der Rohantworten und der Schwellen im Katalog: bestanden, teils, nicht bestanden, nicht gemessen mit Grund.
+- 72 Prüfungen in 7 Bereichen (Google 32, Bing und Copilot 22, Apple 1, ChatGPT 5, Claude 4, Gelbe Seiten und Das Örtliche 2, Bezahlte Sichtbarkeit 6 mit Google Ads 4 und Meta Ads 2) aus `config\pruefkatalog.yaml`. Das Programm bewertet jede Prüfung anhand der Rohantworten und der Schwellen im Katalog: bestanden, teils, nicht bestanden, nicht gemessen mit Grund.
 - Punkte: bestanden 1, teils 0,5, nicht bestanden 0. Nicht gemessene Prüfungen stehen als Zeile mit Gewicht 0 im Ergebnis. Gesamtpunkte 0 bis 100; zählt keine Prüfung, bleibt der Gesamtwert leer mit Grund.
 - Geplant nicht messbar (keine Kontrolle): m1, m2, m3, p5, p6 (kein Zugang oder bezahlte Messung ausgeschaltet), b12, j9 beim ersten Audit.
 - Ergebnisse in `check_results`, ein Ereignis je Prüfung in `audit_events`.
@@ -123,7 +123,7 @@ Alle Messungen im Einzelnen stehen unten. Alle laufen gleichzeitig an; nur Verli
 
 ## Messungen im Einzelnen
 
-70 Prüfungen. Schritte und Zuordnung stehen in `config\schritte.json`, die Messwege in `config\messwege.yaml`, die Bereiche im Prüfkatalog.
+72 Prüfungen. Schritte und Zuordnung stehen in `config\schritte.json`, die Messwege in `config\messwege.yaml`, die Bereiche im Prüfkatalog.
 
 | Messung | Quelle | Kosten je Abruf | Prüfungen |
 |---|---|---|---|
@@ -135,7 +135,7 @@ Alle Messungen im Einzelnen stehen unten. Alle laufen gleichzeitig an; nur Verli
 | Bildersuche (serp, search_images) | Apify `johnvc~google-images-api`, 40 Bilder je Hauptbegriff | 0,004 USD je Begriff | j8 |
 | Verweise (paid, links) | DataForSEO Backlinks und Labs | rund 0,02 bis 0,13 USD je Anfrage | i1 j5 c12 |
 | KI-Assistenten (assistants) | ChatGPT über DataForSEO `ai_optimization/chat_gpt/llm_scraper` (zweiter Weg Browser, dritter Weg OpenAI-Schnittstelle), Gemini über DataForSEO `ai_optimization/gemini/llm_scraper`, Copilot über DataForSEO `serp/bing/organic`, Claude über Claude Code mit dem Server-Schlüssel; Fragen aus `config\fragen.yaml`, je 10 Mal | ChatGPT 0,0024 USD je Antwort; Gemini 0,0024 USD je Antwort; Claude nach Verbrauch aus dem Console-Guthaben | k1 k2 k6 k7 k8 k9 k10 k11 |
-| Verzeichnisse (directories) | Apple Karten über Apify `zen-studio~apple-maps-scraper-pro`, Bing Karten über `karamelo~bing-maps-scraper` | 0,02 USD + 0,004 USD je Ort; 0,005 USD + 0,0005 USD je Ergebnis | h1 h2 |
+| Karten und Verzeichnisse (directories) | Apple Karten über Apify `zen-studio~apple-maps-scraper-pro`, Bing Karten über `karamelo~bing-maps-scraper`, Gelbe Seiten über `apify~google-search-scraper`, Das Örtliche direkt | 0,02 USD + 0,004 USD je Ort; 0,005 USD + 0,0005 USD je Ergebnis; 0,00005 USD + 0,0045 USD je Suche (höchstens zwei); kostenlos | h1 h2 h3 h4 |
 | Google Ads (ads_google) | DataForSEO `serp/google/ads_search`, Ziel ist die Domain des Betriebs | 0,0006 USD je Aufgabe | p1 |
 | Meta Ads (ads_meta) | Meta-Werbebibliothek über Apify `apify/facebook-ads-scraper` | Preis nicht hinterlegt; der Schritt läuft erst, wenn ein Preis eingetragen und bestätigt ist | p2 |
 | Zugang (access) | nur mit Kundenzugang, geplant nicht messbar | 0 | m1 m2 m3 p5 p6 |
@@ -176,13 +176,13 @@ Alle Messungen im Einzelnen stehen unten. Alle laufen gleichzeitig an; nur Verli
 2. Mitbewerber-Lücke: Begriffe, bei denen ein Wettbewerber gefunden wird und der Kunde nicht. Der Agent prüft, ob der Wettbewerber zur Branche passt.
 3. Verlauf über 12 Monate.
 
-### Verzeichnisse, Karten, Portale
+### Karten und Verzeichnisse
 
-1. Gelbe Seiten, Das Örtliche und 11880 sind keine eigenen Prüfungen; ein Eintrag ohne Treffer ist ein Befund, kein Ausfall.
-2. Apple Karten und Bing Karten über Apify, bei jedem Audit.
-3. Wikidata nach Name und Webseite.
-4. Fachportale und Bewertungsportale je Branche über die Google-Seitensuche (`config\verzeichnisse.yaml`).
-5. Gefundene Einträge: Name, Anschrift, Telefon mit der Webseite vergleichen.
+1. Apple Karten und Bing Karten über Apify, bei jedem Audit.
+2. Gelbe Seiten: Die Google-Suche (Apify) findet die Eintragsseiten auf gelbeseiten.de, das Programm liest sie. Null Treffer sind ein Befund, kein Ausfall.
+3. Das Örtliche: direkte Suche nach Name und Ort, kostenlos. Status 410 heißt „kein Eintrag“.
+4. Gefundene Einträge: Anschrift und Telefon mit den Angaben des Betriebs vergleichen.
+5. Gelbe Seiten und Das Örtliche sind Feststellungen ohne Punkte (h3, h4).
 
 ### KI-Assistenten
 

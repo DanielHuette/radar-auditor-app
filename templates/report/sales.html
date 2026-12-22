@@ -89,6 +89,21 @@
 </section>
 {% endif %}
 
+{% if report.phone_directories %}
+<section>
+  <h2>Gelbe Seiten und Das Örtliche</h2>
+  <p>Das sind Feststellungen ohne Bewertung. Sie fließen nicht in die Punkte ein.</p>
+  <table>
+    <thead><tr><th>Verzeichnis</th><th>Feststellung</th></tr></thead>
+    <tbody>
+    {% for line in report.phone_directories %}
+      <tr><td>{{ line.name }}</td><td>{{ line.text }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
 {% if report.paid_visibility %}
 <section>
   <h2>Bezahlte Sichtbarkeit</h2>

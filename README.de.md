@@ -2,13 +2,13 @@
 
 Englische Fassung: [README.md](README.md)
 
-RadarAuditor prüft, wie gut ein örtlicher Betrieb im Netz gefunden wird. Er schaut bei Google, auf Google Maps, bei Bing und Copilot, bei Apple, in Verzeichnissen und in KI-Assistenten wie ChatGPT und Claude nach. Er bewertet das Ergebnis nach einem festen Prüfkatalog, beschreibt die Befunde in Alltagssprache und erstellt daraus Verkaufsbericht, Angebot und den monatlichen Vorher-Nachher-Bericht.
+RadarAuditor prüft, wie gut ein örtlicher Betrieb im Netz gefunden wird. Er schaut bei Google, auf Google Maps, bei Bing und Copilot, bei Apple, bei Gelbe Seiten und Das Örtliche und in KI-Assistenten wie ChatGPT und Claude nach. Er bewertet das Ergebnis nach einem festen Prüfkatalog, beschreibt die Befunde in Alltagssprache und erstellt daraus Verkaufsbericht, Angebot und den monatlichen Vorher-Nachher-Bericht.
 
 Es gibt zwei Arten von Audit:
 
 | Audit | Prüfkatalog | Umfang |
 |---|---|---|
-| Sichtbarkeit (`visibility`) | `config/pruefkatalog.yaml` | 70 Prüfungen in 6 Bereichen: Google 32, Bing und Copilot 22, Apple 1, ChatGPT 5, Claude 4, bezahlte Sichtbarkeit 6. 40 davon gehören zum Kurz-Check. |
+| Sichtbarkeit (`visibility`) | `config/pruefkatalog.yaml` | 72 Prüfungen in 7 Bereichen: Google 32, Bing und Copilot 22, Apple 1, ChatGPT 5, Claude 4, Gelbe Seiten und Das Örtliche 2, bezahlte Sichtbarkeit 6. 40 davon gehören zum Kurz-Check. |
 | Qualität einer Website (`quality`) | `config/qualitaetskatalog.yaml` | 35 Prüfungen in 4 Bereichen: Barrierefreiheit 22, Pflichtangaben 5, Aufbau der Startseite 5, Vertrauen 3. |
 
 ## Arbeitsteilung
@@ -122,7 +122,7 @@ Ausführlich: [Betriebsanleitung](Dokumentation/BETRIEBSANLEITUNG.de.md).
 1. Ein Audit wird in der Kundenverwaltung oder im Cockpit gestartet. Die Datenbank legt dafür einen Sammel-Auftrag an.
 2. Der Worker holt den Auftrag ab. Ist der Audit-Manager an, begleitet Claude Code mit `/audit-begleiten` das Audit bis zum Ende.
 3. Vor dem ersten bezahlten Abruf schätzt der Worker die Kosten und vergleicht sie mit dem Guthaben und dem Monatslimit.
-4. Der Worker sammelt die Daten: Website, Google, Maps, Bing, Verzeichnisse und die Antworten der KI-Assistenten.
+4. Der Worker sammelt die Daten: Website, Google, Maps, Bing, Apple Karten, Gelbe Seiten, Das Örtliche und die Antworten der KI-Assistenten.
 5. Er bewertet jede Prüfung nach dem Prüfkatalog. Der Kontroll-Agent prüft jede gemessene Prüfung nach.
 6. Claude Code schreibt mit `/auswerten` Befunde, Lösungen und Berichtstexte.
 7. Der Worker erstellt den Bericht als PDF und legt ihn in der Dateiablage ab.

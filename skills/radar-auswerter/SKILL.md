@@ -10,8 +10,8 @@ description: Wandelt die Rohdaten und Prüfergebnisse eines RadarAuditor-Audits 
 | Datei | Inhalt |
 |---|---|
 | `audit.json` | Kunde, Standorte, Wettbewerber, Suchbegriffe |
-| `raw.json` | RawAudit: Website, Ladezeit, Google-Profil, Suchergebnisse, Verzeichnisse, KI-Antworten |
-| `check_results.json` | Ergebnis jeder der 70 Prüfungen (nach Anbietern Google, Bing, Apple, OpenAI, Anthropic, Google Ads, Meta Ads) mit Messwerten und den drei Kontrollurteilen (Daten eingeholt, Daten korrekt, Auswertung korrekt) |
+| `raw.json` | RawAudit: Website, Ladezeit, Google-Profil, Suchergebnisse, Karten- und Verzeichniseinträge, KI-Antworten |
+| `check_results.json` | Ergebnis jeder der 72 Prüfungen (nach Anbietern Google, Bing, Apple, OpenAI, Anthropic, Gelbe Seiten und Das Örtliche, Google Ads, Meta Ads) mit Messwerten und den drei Kontrollurteilen (Daten eingeholt, Daten korrekt, Auswertung korrekt) |
 | `katalog.json` | Prüfkatalog mit Kundenfrage und Kundennutzen je Prüfung |
 | `vorheriges_audit.json` | nur, wenn es ein früheres fertiges Audit gibt: das letzte davon |
 | `rankings.json` | Positionen je Suchbegriff für Kunde und Wettbewerber, aus diesem und dem vorherigen Audit; Grundlage für den Verlauf (Prüfung j9) |

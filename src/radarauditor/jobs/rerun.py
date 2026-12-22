@@ -13,6 +13,7 @@ from radarauditor.collectors import (
     llm_scraper,
     paid_data,
     paid_rankings,
+    phone_directories,
 )
 from radarauditor.collectors.quota import SourceGate
 from radarauditor.collectors.steps import REMOVED_STEPS, StepStore
@@ -45,10 +46,13 @@ STEP_SERVICES: dict[str, tuple[str, ...]] = {
     "map_rankings": MAPS,
     "map_results": MAPS,
     "grid": MAPS,
-    "directories": (estimate.task_post(paid_rankings.ORGANIC_TASKS),),
     "images": ("google_images",),
     "social": ("instagram", "facebook", "linkedin", "x", "google_search"),
-    "listings": (listings.APPLE_SERVICE, listings.BING_SERVICE, listings.SEARCH_SERVICE),
+    "listings": (
+        listings.APPLE_SERVICE,
+        listings.BING_SERVICE,
+        phone_directories.GELBE_SEITEN_SERVICE,
+    ),
     "assistants": (
         google_ai_mode.POST_PATH,
         bing_copilot.POST_PATH,

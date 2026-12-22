@@ -18,7 +18,7 @@ from radarauditor.scoring.catalog import (
 )
 
 CONFIG = Path(__file__).resolve().parent.parent / "config"
-SECTION_ORDER = ["google", "bing", "apple", "openai", "anthropic", "ads"]
+SECTION_ORDER = ["google", "bing", "apple", "openai", "anthropic", "verzeichnisse", "ads"]
 QUICK_CHECK_COUNT = 40
 OFFICIAL_SOURCE = "https://developers.google.com/search/docs/essentials/technical"
 
@@ -188,6 +188,7 @@ REAL_CATALOGUE_IDS = {
     "apple": ["h1"],
     "openai": ["a15", "a16", "k1", "k2", "m3"],
     "anthropic": ["a17", "a18", "k6", "k7"],
+    "verzeichnisse": ["h3", "h4"],
     "ads": ["p1", "p3", "p4", "p5", "p2", "p6"],
 }
 
@@ -200,9 +201,11 @@ def test_real_catalogue_holds_exactly_the_ids_of_the_build_order(
     assert [check.id for check in area.checks] == REAL_CATALOGUE_IDS[section]
 
 
-def test_real_catalogue_only_the_paid_visibility_checks_are_infos(catalogue: Catalogue) -> None:
+def test_real_catalogue_only_paid_visibility_and_directories_are_infos(
+    catalogue: Catalogue,
+) -> None:
     infos = {check.id for area in catalogue.areas for check in area.checks if check.kind == "info"}
-    assert infos == set(REAL_CATALOGUE_IDS["ads"]) | {"j3", "b24"}
+    assert infos == set(REAL_CATALOGUE_IDS["ads"]) | {"j3", "b24", "h3", "h4"}
     assert not any(
         check.counts_in_score
         for area in catalogue.areas

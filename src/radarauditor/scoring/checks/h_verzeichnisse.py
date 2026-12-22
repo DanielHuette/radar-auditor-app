@@ -1,5 +1,10 @@
 from radarauditor.collectors.identity import fold
-from radarauditor.collectors.snapshot import DirectoryHit, RawAudit
+from radarauditor.collectors.snapshot import (
+    DAS_OERTLICHE,
+    GELBE_SEITEN,
+    DirectoryHit,
+    RawAudit,
+)
 from radarauditor.db.models import CheckOutcome
 from radarauditor.scoring.checks.common import (
     CheckFunction,
@@ -14,6 +19,7 @@ from radarauditor.scoring.checks.common import (
 
 APPLE = "Apple Business Connect"
 BING = "Bing Places"
+MISMATCH_LABEL = {"phone": "Telefonnummer", "address": "Adresse"}
 
 
 def hits_named(raw: RawAudit, names: tuple[str, ...]) -> list[DirectoryHit]:
@@ -49,7 +55,7 @@ def _listing_check(raw: RawAudit, names: tuple[str, ...]) -> CheckReturn:
     hits = hits_named(raw, names)
     if not hits:
         return not_measurable("directory_not_checked")
-    if all(not hit.found and hit.delivered == 0 for hit in hits):
+    if not any(hit.answered for hit in hits):
         return not_measurable("service_delivered_nothing")
     if any(not hit.found and not _search_documented(hit) for hit in hits):
         return not_measurable("directory_search_not_documented")
@@ -84,9 +90,19 @@ def bing_places(raw: RawAudit, thresholds: Thresholds) -> CheckReturn:
     return _listing_check(raw, (BING,))
 
 
+def gelbe_seiten(raw: RawAudit, thresholds: Thresholds) -> CheckReturn:
+    return _listing_check(raw, (GELBE_SEITEN,))
+
+
+def das_oertliche(raw: RawAudit, thresholds: Thresholds) -> CheckReturn:
+    return _listing_check(raw, (DAS_OERTLICHE,))
+
+
 CHECKS: dict[str, CheckFunction] = {
     "h1": apple_maps,
     "h2": bing_places,
+    "h3": gelbe_seiten,
+    "h4": das_oertliche,
 }
 
 

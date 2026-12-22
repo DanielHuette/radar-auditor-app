@@ -17,12 +17,10 @@ from radarauditor.collectors import (
     apify_serp,
     assistants,
     dataforseo_maps,
-    directories,
     estimate,
     geocode,
     google_auth,
     legal_notice,
-    listings,
     maps,
     openai_price,
     pagespeed,
@@ -89,12 +87,8 @@ from radarauditor.scoring.evaluator import evaluate
 CUSTOMER_ID = uuid4()
 AUDIT_ID = uuid4()
 SITE = HttpUrl("https://www.dachdecker-hollenbeck.de/")
-CATALOGUE = Path(__file__).parents[1] / "config" / "verzeichnisse.yaml"
 SWITCHED_OFF_COLLECTORS = (
-    "check_directories",
-    "search_through_google",
     "first_capture",
-    "collect_listings",
     "collect_social",
 )
 
@@ -323,20 +317,6 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
         calls.record("search_images", phrases)
         return serp.SearchBatch([_serp(phrase, vertical="images") for phrase in phrases], [])
 
-    async def check_directories(location: Location, catalogue: Path) -> list[DirectoryHit]:
-        calls.record("check_directories", location.name, catalogue)
-        return [
-            DirectoryHit(
-                directory=name,
-                found=False,
-                listing_url=None,
-                name=None,
-                address=None,
-                phone=None,
-            )
-            for name in ("Gelbe Seiten", "Das Örtliche", "11880")
-        ]
-
     async def ask_all(
         questions: list[str],
         business_name: str,
@@ -383,15 +363,10 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
     monkeypatch.setattr(serp, "search_all", search_all)
     monkeypatch.setattr(serp, "search_bing", search_bing)
     monkeypatch.setattr(serp, "search_images", search_images)
-    monkeypatch.setattr(directories, "check_directories", check_directories)
 
     async def first_capture(domain: str) -> date | None:
         calls.record("first_capture", domain)
         return None
-
-    async def collect_listings(*arguments: object) -> object:
-        calls.record("collect_listings", *arguments)
-        raise AssertionError("the portal listings are switched off")
 
     async def collect_social(*arguments: object) -> object:
         calls.record("collect_social", *arguments)
@@ -421,14 +396,6 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
         calls.record("read_profiles", keywords)
         return [dataforseo_maps.ProfileRead(_paid_place(keyword), None, []) for keyword in keywords]
 
-    async def search_through_google(
-        client: paid_rankings.DataForSeoClient,
-        entries: list[directories.DirectoryEntry],
-        location: Location,
-    ) -> tuple[list[DirectoryHit], dict[str, str]]:
-        calls.record("search_through_google", [entry.name for entry in entries])
-        return [], {}
-
     async def collect_google_ads(*arguments: object) -> GoogleAdsSnapshot:
         return GoogleAdsSnapshot(
             target="dachdecker-hollenbeck.example",
@@ -451,12 +418,10 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
     monkeypatch.setattr(ads, "collect_google_ads", collect_google_ads)
     monkeypatch.setattr(ads, "collect_meta_ads", collect_meta_ads)
     monkeypatch.setattr(wayback, "first_capture", first_capture)
-    monkeypatch.setattr(listings, "collect_listings", collect_listings)
     monkeypatch.setattr(social, "collect_social", collect_social)
     monkeypatch.setattr(paid_rankings, "search_google", search_google)
     monkeypatch.setattr(dataforseo_maps, "search_maps", search_maps)
     monkeypatch.setattr(dataforseo_maps, "read_profiles", read_profiles)
-    monkeypatch.setattr(directories, "search_through_google", search_through_google)
     monkeypatch.setattr(paid_data, "collect_paid", _fake_paid([]))
     return calls
 
@@ -1781,13 +1746,13 @@ async def test_collect_audit_stops_at_once_when_google_blocks_a_search_during_th
     async def blocked(browser: BrowserService, phrases: list[str]) -> serp.SearchBatch:
         return serp.SearchBatch([], phrases, "www.google.de shows a bot check")
 
-    async def slow_directories(location: Location, catalogue: Path) -> list[DirectoryHit]:
+    async def slow_listings(context: object, notes: object) -> list[DirectoryHit]:
         await asyncio.sleep(5)
-        finished.append("directories")
+        finished.append("listings")
         return []
 
     monkeypatch.setattr(serp, "search_all", blocked)
-    monkeypatch.setattr(directories, "check_directories", slow_directories)
+    monkeypatch.setattr(run, "_map_listings", slow_listings)
     places = Places()
 
     with pytest.raises(AuditHalted, match="Google-Suche: Google zeigt eine Sicherheitsabfrage"):
@@ -1797,7 +1762,7 @@ async def test_collect_audit_stops_at_once_when_google_blocks_a_search_during_th
 
     assert finished == []
     assert ("google_search", Result.FAILED) in _results(places)
-    assert ("directories", Result.MEASURED) not in _results(places)
+    assert ("apple_maps", Result.MEASURED) not in _results(places)
     assert places.notices[0].startswith(
         "Audit Dachdeckerei Hollenbeck GmbH: Messung fehlgeschlagen – Google-Suche"
     )

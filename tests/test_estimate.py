@@ -126,7 +126,7 @@ def test_estimate_prices_only_the_apify_measurements_that_still_run() -> None:
 
     apify = [line.service for line in lines if line.source == Source.APIFY.value]
 
-    assert apify == ["google_images", "apple_maps", "bing_maps"]
+    assert apify == ["google_images", "apple_maps", "bing_maps", "directory_search"]
 
 
 def test_estimate_prices_the_google_places_requests_by_tier() -> None:

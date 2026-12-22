@@ -1241,11 +1241,6 @@ def _main_phrases(context: _Context) -> list[str]:
 
 def _listing_target(context: _Context) -> listings.Target:
     customer, location = context.customer, context.location
-    group = (
-        load_industries(context.settings.industries_path).resolve(customer.industry)
-        if customer.industry
-        else None
-    )
     return listings.Target(
         name=customer.name.strip(),
         city=(location.city if location is not None and location.city else customer.city),
@@ -1253,7 +1248,6 @@ def _listing_target(context: _Context) -> listings.Target:
         postal_code=location.postal_code if location is not None else None,
         phone=location.phone if location is not None else None,
         website=str(customer.website) if customer.website is not None else None,
-        industry=group.id if group is not None else None,
     )
 
 

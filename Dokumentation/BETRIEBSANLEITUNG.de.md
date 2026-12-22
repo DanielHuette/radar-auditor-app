@@ -24,14 +24,14 @@ Einrichtung und Start des Containers stehen in [SERVER.de.md](SERVER.de.md) und 
 
 ## 2. Audit starten
 
-Es gibt zwei Arten: **Sichtbarkeit** (Katalog `config/pruefkatalog.yaml`, 70 Prüfungen in 6 Bereichen: Google, Bing und Copilot, Apple, ChatGPT, Claude, bezahlte Sichtbarkeit) und **Qualität der Webseite** (Katalog `config/qualitaetskatalog.yaml`, 35 Prüfungen in 4 Bereichen: Barrierefreiheit, Pflichtangaben, Aufbau der Startseite, Vertrauen). Jede Art gibt es als Kurz-Check und als vollständiges Audit.
+Es gibt zwei Arten: **Sichtbarkeit** (Katalog `config/pruefkatalog.yaml`, 72 Prüfungen in 7 Bereichen: Google, Bing und Copilot, Apple, ChatGPT, Claude, Gelbe Seiten und Das Örtliche, bezahlte Sichtbarkeit) und **Qualität der Webseite** (Katalog `config/qualitaetskatalog.yaml`, 35 Prüfungen in 4 Bereichen: Barrierefreiheit, Pflichtangaben, Aufbau der Startseite, Vertrauen). Jede Art gibt es als Kurz-Check und als vollständiges Audit.
 
 ### In der Kundenverwaltung (Bereich Audits)
 
 1. **Öffne den Bereich Audits.** Oben steht „Neuen Lauf starten“.
 2. **Wähl, was geprüft wird:** „Sichtbarkeit“ oder „Qualität der Webseite“.
 3. **Trag die Webseite des Betriebs ein,** zum Beispiel `meisterbetrieb-muster.de`. Name, Ort und Branche trägst du nicht ein; die erkennt der RadarAuditor beim Sammeln selbst.
-4. **Starte den Lauf.** **Kurz-Check starten** prüft bei der Sichtbarkeit die 40 Prüfungen des Kurz-Checks ohne Kosten je Lauf; **Audit starten** prüft alle 70 mit den bezahlten Messdiensten. Bei der Qualität prüft der Kurz-Check die Startseite am Handy und am Computer mit 26 Prüfungen ohne Claude Code, das Audit alle Seiten und alle 35 Prüfungen. Danach öffnet sich die Seite des Laufs.
+4. **Starte den Lauf.** **Kurz-Check starten** prüft bei der Sichtbarkeit die 40 Prüfungen des Kurz-Checks ohne Kosten je Lauf; **Audit starten** prüft alle 72 mit den bezahlten Messdiensten. Bei der Qualität prüft der Kurz-Check die Startseite am Handy und am Computer mit 26 Prüfungen ohne Claude Code, das Audit alle Seiten und alle 35 Prüfungen. Danach öffnet sich die Seite des Laufs.
 
 Steht dort, der RadarAuditor habe diese Prüfungen noch nicht gemeldet, fehlt der Prüfkatalog in der Datenbank. Der Worker schreibt ihn bei jedem Start; starten lässt sich erst, wenn er läuft.
 
@@ -57,7 +57,7 @@ In der Kundenakte zeigt der Reiter **Prüfungen** unter „Prüfungen im RadarAu
 
 ### Was im Hintergrund passiert
 
-1. **Sammeln.** Der Worker schätzt zuerst die Kosten der bezahlten Abfragen (Kostenvoranschlag) und misst dann Website, Ladezeit, Google-Profil, Suchergebnisse, Karten, Verzeichnisse, Werbung und die KI-Assistenten.
+1. **Sammeln.** Der Worker schätzt zuerst die Kosten der bezahlten Abfragen (Kostenvoranschlag) und misst dann Website, Ladezeit, Google-Profil, Suchergebnisse, Karten, Gelbe Seiten, Das Örtliche, Werbung und die KI-Assistenten.
 2. **Bewerten.** Er vergibt die Punkte nach dem Katalog. Der Kontroll-Agent (Claude Code) prüft jede gemessene Prüfung dreifach: gesammelt, Daten, Bewertung.
 3. **Auswerten.** Claude Code schreibt mit `/auswerten` Befunde, Lösungen und Berichtstexte.
 4. **Bericht.** Der Worker erstellt den Bericht als PDF und legt ihn in der Dateiablage ab.
@@ -90,7 +90,7 @@ Auf der Seite eines Sichtbarkeits-Laufs steht der Kasten **Unterlagen für den K
 
 1. **Bewertungskarte erstellen.** Trag vorher den Bewertungslink aus dem Google-Profil ein (unter „Rezensionen anfordern“); leer nimmt der Worker den Link aus der Google-Kennung.
 2. **Antwortentwürfe auf Bewertungen** (erst nach der Auswertung): Claude Code schreibt mit `/antworten` Entwürfe auf Bewertungen ohne Antwort des Inhabers.
-3. **Verzeichniseinträge** (erst nach der Auswertung): fertige Einträge für Verzeichnisse, in denen der Betrieb fehlt.
+3. **Verzeichniseinträge** (erst nach der Auswertung): fertige Einträge für Apple Karten, Bing, Gelbe Seiten und Das Örtliche, wenn der Betrieb dort fehlt.
 
 Jeder Knopf legt eine Zeile in der Tabelle `documents` an. Der Worker erstellt die PDF, sobald er keine Audit-Arbeit hat. In der Liste darunter steht „wird erstellt“, „fehlgeschlagen“ mit Grund oder **Öffnen**. Nichts davon geht von selbst an den Kunden.
 
@@ -112,7 +112,7 @@ Jeder Knopf legt eine Zeile in der Tabelle `documents` an. Der Worker erstellt d
 
 1. **Monatsprüfung starten.** Jedes Abo mit Prüfung wird einmal im Monat fällig. In der Kundenakte, Reiter **Prüfungen**, Abschnitt **Monatsprüfungen**, startest du sie mit **Prüfung jetzt starten**. Sie prüft die Sichtbarkeit mit derselben Auswahl wie das letzte Audit, mit Kundenzugang, sobald der Zugang zum Google-Profil eingetragen ist (Abschnitt 10).
 2. **Monatsbericht.** Gibt es schon ein vorheriges Audit, erstellt der Worker statt des Verkaufsberichts einen Vorher-Nachher-Bericht.
-3. **Monatsservice.** Nach dem Monatsbericht reiht der Worker den Monatsservice ein, wenn der Kunde ein aktives Abo hat und die Erstoptimierung dieses Auftrags abgeschlossen ist. Claude Code schreibt mit `/optimieren` je neuer Bewertung ohne Antwort einen Antwortentwurf und Vorschläge zur Profilpflege (Öffnungszeiten, Fotos, Beiträge, Beschreibung), beim Paket Plus dazu neue Texte, Verzeichniseinträge und Vorschläge für Verlinkungen. Änderungen an der Website macht der Monatsservice nie.
+3. **Monatsservice.** Nach dem Monatsbericht reiht der Worker den Monatsservice ein, wenn der Kunde ein aktives Abo hat und die Erstoptimierung dieses Auftrags abgeschlossen ist. Claude Code schreibt mit `/optimieren` je neuer Bewertung ohne Antwort einen Antwortentwurf und Vorschläge zur Profilpflege (Öffnungszeiten, Fotos, Beiträge, Beschreibung), beim Paket Plus dazu neue Texte, Einträge bei Bing und Apple Karten und Vorschläge für Verlinkungen. Änderungen an der Website macht der Monatsservice nie.
 4. **Freigeben.** Die Entwürfe stehen auf der Seite **Optimierung** des Abo-Auftrags und werden wie in Abschnitt 8 freigegeben oder abgelehnt. Mit Zugriff auf das Google-Profil veröffentlicht der Worker eine freigegebene Antwort selbst.
 5. **Leistungsnachweis** erstellst du an der Befehlszeile (Abschnitt 12, `document build`).
 

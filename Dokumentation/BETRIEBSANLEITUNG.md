@@ -24,14 +24,14 @@ Setting up and starting the container is described in [SERVER.md](SERVER.md) and
 
 ## 2. Start an audit
 
-There are two kinds: **visibility** ("Sichtbarkeit", catalogue `config/pruefkatalog.yaml`, 70 checks in 6 areas: Google, Bing and Copilot, Apple, ChatGPT, Claude, paid visibility) and **website quality** ("Qualität der Webseite", catalogue `config/qualitaetskatalog.yaml`, 35 checks in 4 areas: accessibility, legal information, structure of the home page, trust). Each kind exists as a quick check and as a full audit.
+There are two kinds: **visibility** ("Sichtbarkeit", catalogue `config/pruefkatalog.yaml`, 72 checks in 7 areas: Google, Bing and Copilot, Apple, ChatGPT, Claude, Gelbe Seiten and Das Örtliche, paid visibility) and **website quality** ("Qualität der Webseite", catalogue `config/qualitaetskatalog.yaml`, 35 checks in 4 areas: accessibility, legal information, structure of the home page, trust). Each kind exists as a quick check and as a full audit.
 
 ### In the customer management (area Audits)
 
 1. **Open the area Audits.** At the top it says "Neuen Lauf starten".
 2. **Choose what is checked:** "Sichtbarkeit" or "Qualität der Webseite".
 3. **Enter the business's website,** for example `meisterbetrieb-muster.de`. You do not enter name, city or trade; RadarAuditor identifies them itself while collecting.
-4. **Start the run.** For visibility, **Kurz-Check starten** runs the 40 quick-check checks without cost per run; **Audit starten** runs all 70 with the paid measuring services. For quality, the quick check covers the home page on phone and computer with 26 checks without Claude Code, the audit covers all pages and all 35 checks. Then the page of the run opens.
+4. **Start the run.** For visibility, **Kurz-Check starten** runs the 40 quick-check checks without cost per run; **Audit starten** runs all 72 with the paid measuring services. For quality, the quick check covers the home page on phone and computer with 26 checks without Claude Code, the audit covers all pages and all 35 checks. Then the page of the run opens.
 
 If it says RadarAuditor has not reported these checks yet, the check catalogue is missing in the database. The worker writes it on every start; starting is only possible once it runs.
 
@@ -57,7 +57,7 @@ In the customer file the tab **Prüfungen** lists all runs of this customer with
 
 ### What happens in the background
 
-1. **Collect.** The worker first estimates the cost of the paid requests (cost estimate) and then measures website, loading time, Google profile, search results, maps, directories, advertising and the AI assistants.
+1. **Collect.** The worker first estimates the cost of the paid requests (cost estimate) and then measures website, loading time, Google profile, search results, maps, Gelbe Seiten, Das Örtliche, advertising and the AI assistants.
 2. **Score.** It scores by the catalogue. The control agent (Claude Code) checks every measured check three times: collected, data, scoring.
 3. **Analyse.** Claude Code writes findings, solutions and report texts with `/auswerten`.
 4. **Report.** The worker renders the report as PDF and puts it into file storage.
@@ -90,7 +90,7 @@ The page of a visibility run has the box **Unterlagen für den Kunden**:
 
 1. **Bewertungskarte erstellen** (review card). Enter the review link from the Google profile first (under "Rezensionen anfordern"); if empty, the worker builds the link from the Google identifier.
 2. **Antwortentwürfe auf Bewertungen** (only after the analysis): Claude Code writes drafts with `/antworten` for reviews without an owner's reply.
-3. **Verzeichniseinträge** (only after the analysis): ready-made entries for directories where the business is missing.
+3. **Verzeichniseinträge** (only after the analysis): ready-made entries for Apple Maps, Bing, Gelbe Seiten and Das Örtliche where the business is missing.
 
 Each button adds a row to the table `documents`. The worker renders the PDF as soon as it has no audit work. The list below shows "wird erstellt", "fehlgeschlagen" with the reason, or **Öffnen**. None of it goes to the customer by itself.
 
@@ -112,7 +112,7 @@ Each button adds a row to the table `documents`. The worker renders the PDF as s
 
 1. **Start the monthly check.** Every subscription with a check becomes due once a month. In the customer file, tab **Prüfungen**, section **Monatsprüfungen**, you start it with **Prüfung jetzt starten**. It checks visibility with the same selection as the last audit, with customer access once access to the Google profile is recorded (section 10).
 2. **Monthly report.** If there is a previous audit, the worker renders a before-after report instead of the sales report.
-3. **Monthly service.** After the monthly report the worker queues the monthly service if the customer has an active subscription and the first optimisation of that order is finished. Claude Code writes with `/optimieren` a reply draft for every new review without a reply and suggestions for profile care (opening hours, photos, posts, description); with the Plus package also new texts, directory entries and link suggestions. The monthly service never changes the website.
+3. **Monthly service.** After the monthly report the worker queues the monthly service if the customer has an active subscription and the first optimisation of that order is finished. Claude Code writes with `/optimieren` a reply draft for every new review without a reply and suggestions for profile care (opening hours, photos, posts, description); with the Plus package also new texts, entries on Bing and Apple Maps and link suggestions. The monthly service never changes the website.
 4. **Approve.** The drafts appear on the page **Optimierung** of the subscription order and are approved or rejected as in section 8. With access to the Google profile the worker publishes an approved reply itself.
 5. **Proof of service** is created on the command line (section 12, `document build`).
 

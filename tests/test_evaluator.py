@@ -122,7 +122,7 @@ def test_full_audit_measures_every_check_or_names_the_reason(
 
 def test_every_check_of_the_catalogue_has_a_scoring_function(catalogue: Catalogue) -> None:
     ids = [check.id for area in catalogue.areas for check in area.checks]
-    assert len(ids) == 70
+    assert len(ids) == 72
     assert [check_id for check_id in ids if not is_built(check_id)] == []
 
 

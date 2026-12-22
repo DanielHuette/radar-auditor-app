@@ -3,7 +3,7 @@
 		{
 			"id": "grp",
 			"type": "group",
-			"label": "Messungen und Prüfungen · alle gleichzeitig · 70 Prüfungen nach Anbietern",
+			"label": "Messungen und Prüfungen · alle gleichzeitig · 72 Prüfungen nach Anbietern",
 			"x": 1710,
 			"y": -40,
 			"width": 1410,
@@ -288,6 +288,16 @@
 			"height": 150,
 			"color": "4",
 			"text": "**Meta Ads  (2)**\n\np2  Anzeigen bei Facebook und Instagram\np6  Zahlen aus dem Meta-Werbekonto"
+		},
+		{
+			"id": "P_verzeichnisse",
+			"type": "text",
+			"x": 2660,
+			"y": 1040,
+			"width": 430,
+			"height": 150,
+			"color": "4",
+			"text": "**Gelbe Seiten und Das Örtliche  (2)**\n\nh3  Eintrag bei Gelbe Seiten\nh4  Eintrag bei Das Örtliche"
 		},
 		{
 			"id": "k1",

@@ -35,7 +35,8 @@ def test_every_check_has_its_number_from_the_list(
     assert (routes.number_of("a2"), routes.number_of("j1"), routes.number_of("h1")) == (1, 19, 48)
     assert (routes.number_of("p6"), routes.number_of("b23")) == (62, 65)
     assert routes.number_of("m3") == 66
-    assert routes.number_of("b25") == CHECK_COUNT
+    assert routes.number_of("b25") == 70
+    assert routes.number_of("h4") == CHECK_COUNT
 
 
 @pytest.mark.parametrize(
@@ -50,6 +51,8 @@ def test_every_check_has_its_number_from_the_list(
         ("assistant:claude", 1),
         ("apple_maps", 2),
         ("bing_maps", 2),
+        ("gelbe_seiten", 2),
+        ("das_oertliche", 2),
         ("google_ads", 2),
         ("meta_ads", 2),
         ("website", 3),
@@ -80,6 +83,8 @@ def test_routes_serve_the_checks_of_their_source(routes: RouteMap) -> None:
     assert _ids(routes, "access") == ["m1", "m2", "p5", "p6", "m3"]
     assert _ids(routes, "apple_maps") == ["h1"]
     assert _ids(routes, "bing_maps") == ["h2"]
+    assert _ids(routes, "gelbe_seiten") == ["h3"]
+    assert _ids(routes, "das_oertliche") == ["h4"]
     assert _ids(routes, "google_ads") == ["p1"]
     assert _ids(routes, "meta_ads") == ["p2"]
     assert _ids(routes, "dataforseo") == ["i1", "j5", "c12"]

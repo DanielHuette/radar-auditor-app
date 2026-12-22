@@ -16,16 +16,14 @@ from radarauditor.documents.builder import DOCUMENT_ISSUED_EVENT, DOCUMENTS_BUCK
 from radarauditor.errors import ConfigurationError, RenderError
 from radarauditor.rendering import filename_slug, render_template, write_pdf
 from radarauditor.reporting.report import REPORT_TEMPLATE_DIR
-from radarauditor.scoring.checks.h_verzeichnisse import nap_mismatches
+from radarauditor.scoring.checks.h_verzeichnisse import MISMATCH_LABEL, nap_mismatches
 
 logger = logging.getLogger(__name__)
 
 TEMPLATE = "directory_entries.html"
 RAW_BUCKET = "raw"
 SIGNUP_FILE = "eintragen.yaml"
-SKIPPED_DIRECTORIES = frozenset({"Wikidata", "Google Unternehmensprofil"})
 ANALYSED_STATUSES = frozenset({AuditStatus.ANALYSED, AuditStatus.REPORTED})
-MISMATCH_LABEL = {"phone": "Telefonnummer", "address": "Adresse"}
 
 MISSING_AUDIT = "Die Prüfung fehlt in der Anforderung."
 NOT_ANALYSED = "Die Prüfung ist noch nicht ausgewertet."
@@ -40,7 +38,6 @@ class Signup(BaseModel):
 
 
 class SignupCatalogue(BaseModel):
-    pruefen_ohne_messung: list[str] = Field(default_factory=list)
     verzeichnisse: dict[str, Signup] = Field(default_factory=dict)
 
 
@@ -72,7 +69,6 @@ class EntrySheet:
     audit_date: datetime
     business: BusinessData
     tasks: list[EntryTask]
-    unchecked: list[EntryTask]
     ai_metadata: str = "Erstellt von einem Programm aus Messwerten"
     ai_footer: str = "Dieses Blatt stellt ein Programm aus den Messwerten der Prüfung zusammen."
 
@@ -87,9 +83,10 @@ def load_signups(path: Path) -> SignupCatalogue:
 def tasks_from(raw: RawAudit, signups: SignupCatalogue) -> list[EntryTask]:
     tasks: list[EntryTask] = []
     for hit in raw.directories:
-        if hit.directory in SKIPPED_DIRECTORIES:
+        signup = signups.verzeichnisse.get(hit.directory)
+        if signup is None:
             continue
-        task = _task(raw, hit, signups.verzeichnisse.get(hit.directory, Signup()))
+        task = _task(raw, hit, signup)
         if task is not None:
             tasks.append(task)
     return sorted(tasks, key=lambda task: (task.action != "eintragen", task.directory))
@@ -98,7 +95,7 @@ def tasks_from(raw: RawAudit, signups: SignupCatalogue) -> list[EntryTask]:
 def _task(raw: RawAudit, hit: DirectoryHit, signup: Signup) -> EntryTask | None:
     listing = None if hit.listing_url is None else str(hit.listing_url)
     if not hit.found:
-        if hit.delivered == 0:
+        if not hit.answered:
             return None
         return EntryTask(
             hit.directory, "eintragen", "Kein Eintrag gefunden.", None, signup.url, signup.hinweis
@@ -108,22 +105,6 @@ def _task(raw: RawAudit, hit: DirectoryHit, signup: Signup) -> EntryTask | None:
         return None
     reason = f"Eintrag gefunden, aber {' und '.join(wrong)} weicht ab."
     return EntryTask(hit.directory, "korrigieren", reason, listing, signup.url, signup.hinweis)
-
-
-def unchecked_from(raw: RawAudit, signups: SignupCatalogue) -> list[EntryTask]:
-    checked = {hit.directory for hit in raw.directories}
-    return [
-        EntryTask(
-            name,
-            "nachsehen",
-            "Wird von der Prüfung nicht gemessen.",
-            None,
-            signups.verzeichnisse.get(name, Signup()).url,
-            signups.verzeichnisse.get(name, Signup()).hinweis,
-        )
-        for name in signups.pruefen_ohne_messung
-        if name not in checked
-    ]
 
 
 def business_from(raw: RawAudit, customer: Customer) -> BusinessData:
@@ -159,7 +140,6 @@ def build_directory_entries(
         audit_date=audit.requested_at,
         business=business_from(raw, customer),
         tasks=tasks_from(raw, signups),
-        unchecked=unchecked_from(raw, signups),
     )
     remote_path = _render_and_upload(document, customer, sheet, repositories, settings)
     completed = repositories.complete_document(

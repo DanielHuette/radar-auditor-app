@@ -277,6 +277,11 @@ class DeferredSearch(BaseModel):
     vertical: Literal["web", "images"] = "web"
 
 
+GELBE_SEITEN = "Gelbe Seiten"
+DAS_OERTLICHE = "Das Örtliche"
+SEARCHABLE_DIRECTORIES = frozenset({GELBE_SEITEN, DAS_OERTLICHE})
+
+
 class DirectoryEntry(BaseModel):
     name: str | None = None
     address: str | None = None
@@ -294,6 +299,10 @@ class DirectoryHit(BaseModel):
     delivered: int | None = None
     search_text: str | None = None
     entries: list[DirectoryEntry] | None = None
+
+    @property
+    def answered(self) -> bool:
+        return self.found or self.delivered != 0 or self.directory in SEARCHABLE_DIRECTORIES
 
 
 AnswerRoute = Literal["browser", "api", "claude_code", "manual", "dataforseo"]

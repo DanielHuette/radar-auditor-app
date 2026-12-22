@@ -38,6 +38,7 @@ PROVIDER_SECTIONS = {
     "apple": "apple",
     "openai": "openai",
     "anthropic": "anthropic",
+    "verzeichnisse": "verzeichnisse",
     "google_ads": "ads",
     "meta_ads": "ads",
 }

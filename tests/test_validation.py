@@ -318,6 +318,8 @@ def test_listings_that_delivered_nothing_are_not_a_valid_measurement() -> None:
     assert validation.validate_listings(nothing).valid is False
     answered = [hit("Apple Business Connect", False, 0), hit("Bing Places", False, 4)]
     assert validation.validate_listings(answered).valid is True
+    no_entry = [*nothing, hit("Das Örtliche", False, 0)]
+    assert validation.validate_listings(no_entry).valid is True
     assert validation.validate_listings([]).valid is False
 
 

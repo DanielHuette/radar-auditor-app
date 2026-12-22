@@ -2,13 +2,13 @@
 
 German version: [README.de.md](README.de.md)
 
-RadarAuditor checks how easily a local business is found online. It looks at Google, Google Maps, Bing and Copilot, Apple, directories and AI assistants such as ChatGPT and Claude. It scores the result against a fixed check catalogue, describes the findings in plain language and produces the sales report, the quote and the monthly before-after report.
+RadarAuditor checks how easily a local business is found online. It looks at Google, Google Maps, Bing and Copilot, Apple, Gelbe Seiten and Das Örtliche and AI assistants such as ChatGPT and Claude. It scores the result against a fixed check catalogue, describes the findings in plain language and produces the sales report, the quote and the monthly before-after report.
 
 There are two kinds of audit:
 
 | Audit | Check catalogue | Scope |
 |---|---|---|
-| Visibility (`visibility`) | `config/pruefkatalog.yaml` | 70 checks in 6 areas: Google 32, Bing and Copilot 22, Apple 1, ChatGPT 5, Claude 4, paid visibility 6. 40 of them belong to the quick check. |
+| Visibility (`visibility`) | `config/pruefkatalog.yaml` | 72 checks in 7 areas: Google 32, Bing and Copilot 22, Apple 1, ChatGPT 5, Claude 4, Gelbe Seiten and Das Örtliche 2, paid visibility 6. 40 of them belong to the quick check. |
 | Quality of a website (`quality`) | `config/qualitaetskatalog.yaml` | 35 checks in 4 areas: accessibility 22, legal information 5, structure of the start page 5, trust 3. |
 
 ## Division of work
@@ -122,7 +122,7 @@ Details: [operating manual](Dokumentation/BETRIEBSANLEITUNG.md).
 1. An audit is started in the Kundenverwaltung or in the Cockpit. The database creates a collect job for it.
 2. The worker picks up the job. When the audit manager is on, Claude Code carries the audit to the end with `/audit-begleiten`.
 3. Before the first paid request the worker estimates the costs and compares them with the credit and the monthly cap.
-4. The worker collects the data: website, Google, Maps, Bing, directories and the answers of the AI assistants.
+4. The worker collects the data: website, Google, Maps, Bing, Apple Maps, Gelbe Seiten, Das Örtliche and the answers of the AI assistants.
 5. It scores every check against the check catalogue. The control agent checks every measured check again.
 6. Claude Code writes findings, fixes and report texts with `/auswerten`.
 7. The worker renders the report as PDF and stores it in the file storage.

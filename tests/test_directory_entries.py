@@ -17,9 +17,10 @@ DOCUMENT_ID = UUID("00000000-0000-4000-8000-0000000000d9")
 COLLECTED = datetime(2026, 10, 1, 9, 0, tzinfo=UTC)
 SIGNUPS = directory_entries.SignupCatalogue.model_validate(
     {
-        "pruefen_ohne_messung": ["Gelbe Seiten", "Bing Places"],
         "verzeichnisse": {
             "Bing Places": {"url": "https://www.bingplaces.com", "hinweis": "Kostenlos."},
+            "Apple Business Connect": {},
+            "Das Örtliche": {},
             "Gelbe Seiten": {
                 "url": "https://www.gelbeseiten.de/starteintrag",
                 "hinweis": "Abo-Falle",
@@ -96,7 +97,7 @@ def _request(data: dict[str, object] | None = None) -> Document:
     )
 
 
-def test_missing_entries_come_first_with_signup_link() -> None:
+def test_missing_entries_come_first_and_other_directories_are_left_out() -> None:
     raw = _raw(
         [
             _hit("Jameda", False),
@@ -108,9 +109,12 @@ def test_missing_entries_come_first_with_signup_link() -> None:
                 phone="0251 999",
             ),
             _hit("Wikidata", False),
-            _hit("Trustpilot", False, delivered=0),
+            _hit("Gelbe Seiten", False, delivered=0),
             _hit(
-                "MyHammer", True, address="Hiltruper Str. 210, 48165 Münster", phone="0251 123456"
+                "Das Örtliche",
+                True,
+                address="Hiltruper Str. 210, 48165 Münster",
+                phone="0251 123456",
             ),
         ]
     )
@@ -119,17 +123,11 @@ def test_missing_entries_come_first_with_signup_link() -> None:
 
     assert [(task.directory, task.action) for task in tasks] == [
         ("Bing Places", "eintragen"),
-        ("Jameda", "eintragen"),
+        ("Gelbe Seiten", "eintragen"),
         ("Apple Business Connect", "korrigieren"),
     ]
     assert tasks[0].signup_url == "https://www.bingplaces.com"
     assert tasks[2].reason == "Eintrag gefunden, aber Telefonnummer weicht ab."
-
-
-def test_unmeasured_directories_are_listed_unless_checked() -> None:
-    unchecked = directory_entries.unchecked_from(_raw([_hit("Bing Places", True)]), SIGNUPS)
-
-    assert [(task.directory, task.note) for task in unchecked] == [("Gelbe Seiten", "Abo-Falle")]
 
 
 def test_business_data_comes_from_the_audit(sample_customer: Customer) -> None:
@@ -185,7 +183,12 @@ def test_the_real_signup_catalogue_is_readable(report_settings: Settings) -> Non
         report_settings.catalogue_path.parent / "eintragen.yaml"
     )
 
-    assert "Gelbe Seiten" in catalogue.pruefen_ohne_messung
+    assert set(catalogue.verzeichnisse) == {
+        "Bing Places",
+        "Apple Business Connect",
+        "Gelbe Seiten",
+        "Das Örtliche",
+    }
     assert "Jahresabo" in catalogue.verzeichnisse["Gelbe Seiten"].hinweis
 
 

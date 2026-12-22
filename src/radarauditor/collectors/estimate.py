@@ -16,6 +16,7 @@ from radarauditor.collectors import (
     openai_price,
     paid_data,
     paid_rankings,
+    phone_directories,
     places,
 )
 from radarauditor.collectors.quota import SourceGate
@@ -213,6 +214,11 @@ def _apify_lines(plan: Plan, settings: Settings) -> list[AuditEstimate]:
         ("google_images", plan.image_phrases, images),
         (listings.APPLE_SERVICE, 1, _maps_cost(listings.APPLE_START_USD, listings.APPLE_PLACE_USD)),
         (listings.BING_SERVICE, 1, _maps_cost(listings.BING_START_USD, listings.BING_RESULT_USD)),
+        (
+            phone_directories.GELBE_SEITEN_SERVICE,
+            phone_directories.GELBE_SEITEN_MAX_SEARCHES,
+            phone_directories.gelbe_seiten_cost_usd(),
+        ),
     ]
     lines = [_line(Source.APIFY, service, calls, usd * rate) for service, calls, usd in specs]
     meta = ads.load_meta_route(settings.routes_path)

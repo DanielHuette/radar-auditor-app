@@ -310,6 +310,18 @@ checks:
     Eintrag gefunden und die Angaben passen: passed. Liefert der Dienst keine Einträge, ist die
     Prüfung nicht gemessen. Wurde nichts gefunden und fehlt der Suchtext oder die Zahl der
     gelieferten Einträge, ist die Suche nicht belegt und die Prüfung nicht gemessen.
+  h3: >-
+    Feststellung ohne Wertung: Gibt es einen Eintrag des Betriebs bei Gelbe Seiten? Gesucht wird
+    über Google nach Eintragsseiten auf gelbeseiten.de, jede gefundene Seite wird gelesen. Kein
+    Eintrag gefunden: failed, auch bei null Treffern. Eintrag gefunden, aber Telefonnummer oder
+    Anschrift weichen von den Angaben des Betriebs ab: partial. Eintrag gefunden und die Angaben
+    passen: passed. Fehlt die Suche oder ihr Suchtext, ist die Prüfung nicht gemessen.
+  h4: >-
+    Feststellung ohne Wertung: Gibt es einen Eintrag des Betriebs bei Das Örtliche? Gesucht wird
+    direkt auf dasoertliche.de nach Name und Ort. Kein Eintrag gefunden: failed, auch bei null
+    Treffern. Eintrag gefunden, aber Telefonnummer oder Anschrift weichen von den Angaben des
+    Betriebs ab: partial. Eintrag gefunden und die Angaben passen: passed. Fehlt die Suche oder
+    ihr Suchtext, ist die Prüfung nicht gemessen.
   a15: >-
     {block:robots_grading} Kennung: OAI-SearchBot. GPTBot (Training) und ChatGPT-User zählen
     nicht.

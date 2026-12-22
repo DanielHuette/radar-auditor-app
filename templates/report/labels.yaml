@@ -25,7 +25,7 @@ cost_services:
   analysis: "Auswertung der Befunde"
   apple_maps: "Apple Karten"
   bing_maps: "Bing Karten"
-  directory_search: "Suche in Branchen- und Bewertungsportalen"
+  directory_search: "Suche bei Gelbe Seiten"
   /v3/serp/google/organic/live/advanced: "Google-Suchergebnisse"
   /v3/serp/google/ai_mode/task_post: "Fragen an den Google KI-Modus"
   /v3/serp/google/organic/task_post: "Google-Suche, drei Ergebnisseiten je Suchbegriff"
@@ -108,7 +108,6 @@ reasons:
   visitor_fetch_not_200: "die Startseite war für normale Besucher nicht abrufbar"
   directory_not_checked: "Verzeichnis wurde nicht abgefragt"
   directories_not_checked: "Verzeichnisse wurden nicht abgefragt"
-  no_review_platforms_checked: "Bewertungsportale wurden nicht abgefragt"
   no_search_phrases: "keine Suchbegriffe vorhanden"
   no_questions: "Google zeigte keine Fragen anderer Nutzer"
   no_serps: "keine Google-Suche gemessen"
@@ -199,6 +198,11 @@ paid_visibility:
   p3: "Bei {shown} von {total} geprüften Suchbegriffen steht eine Anzeige von Ihnen über den Suchergebnissen."
   p4_none: "Auf Ihren Firmennamen werben keine Wettbewerber."
   p4_some: "Auf Ihren Firmennamen werben {count} Wettbewerber: {names}."
+  not_measured: "Nicht gemessen: {reason}."
+phone_directories:
+  matching: "Eintrag gefunden, Adresse und Telefonnummer stimmen."
+  mismatch: "Eintrag gefunden, aber {fields} weicht ab."
+  missing: "Kein Eintrag gefunden."
   not_measured: "Nicht gemessen: {reason}."
 social_platforms:
   instagram: "Instagram"

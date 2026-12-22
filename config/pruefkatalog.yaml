@@ -926,6 +926,36 @@ areas:
       pass_share: 0.2
     customer_question: Nennt Claude den Betrieb, wenn Kunden ihr Problem beschreiben?
     customer_impact: Hier entstehen Aufträge, bevor der Kunde überhaupt einen Namen kennt.
+- id: verzeichnisse
+  name: Gelbe Seiten und Das Örtliche
+  weight: '0'
+  checks:
+  - id: h3
+    weight: '0.000'
+    name: Eintrag bei Gelbe Seiten
+    why: Die Prüfung stellt fest, ob der Betrieb dort steht und ob Adresse und Telefonnummer stimmen.
+    provider: verzeichnisse
+    kind: info
+    source: ''
+    measurement: directories
+    requires_paid: false
+    requires_access: false
+    thresholds: {}
+    customer_question: Steht der Betrieb bei Gelbe Seiten, und stimmen die Angaben?
+    customer_impact: Eine falsche Adresse oder Telefonnummer schickt Kunden an die falsche Stelle.
+  - id: h4
+    weight: '0.000'
+    name: Eintrag bei Das Örtliche
+    why: Die Prüfung stellt fest, ob der Betrieb dort steht und ob Adresse und Telefonnummer stimmen.
+    provider: verzeichnisse
+    kind: info
+    source: ''
+    measurement: directories
+    requires_paid: false
+    requires_access: false
+    thresholds: {}
+    customer_question: Steht der Betrieb bei Das Örtliche, und stimmen die Angaben?
+    customer_impact: Eine falsche Adresse oder Telefonnummer schickt Kunden an die falsche Stelle.
 - id: ads
   name: Bezahlte Sichtbarkeit
   weight: '0'

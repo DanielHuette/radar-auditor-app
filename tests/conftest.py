@@ -70,7 +70,7 @@ from radarauditor.reporting.texts import ReportTexts
 from radarauditor.scoring.catalog import Catalogue, load_catalogue
 from radarauditor.scoring.evaluator import evaluate
 
-CHECK_COUNT = 70
+CHECK_COUNT = 72
 CUSTOMER_ID = UUID("00000000-0000-4000-8000-000000000001")
 AUDIT_ID = UUID("00000000-0000-4000-8000-000000000002")
 JOB_ID = UUID("00000000-0000-4000-8000-000000000003")
@@ -765,14 +765,8 @@ def build_directories() -> list[DirectoryHit]:
         "Bing Places": "https://www.bing.com/maps?cid=1",
         "Gelbe Seiten": "https://www.gelbeseiten.de/gsbiz/1",
         "Das Örtliche": "https://www.dasoertliche.de/1",
-        "11880": "https://www.11880.com/1",
-        "Handwerkskammer": "https://www.hwk-muenster.de/1",
-        "Facebook": "https://www.facebook.com/dachdeckereimuster",
-        "Instagram": "https://www.instagram.com/dachdeckereimuster",
-        "ProvenExpert": "https://www.provenexpert.com/muster",
-        "Wikidata": "https://www.wikidata.org/wiki/Q1",
     }
-    hits = [
+    return [
         DirectoryHit(
             directory=directory,
             found=True,
@@ -783,12 +777,6 @@ def build_directories() -> list[DirectoryHit]:
         )
         for directory, url in found.items()
     ]
-    hits.append(
-        DirectoryHit(
-            directory="Cylex", found=False, listing_url=None, name=None, address=None, phone=None
-        )
-    )
-    return hits
 
 
 def build_answers() -> list[AssistantAnswer]:

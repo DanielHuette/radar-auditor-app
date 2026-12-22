@@ -82,6 +82,8 @@ checks:
   k11: {number: 68, stage: 1}
   b24: {number: 69, stage: 3}
   b25: {number: 70, stage: 3}
+  h3: {number: 71, stage: 2, route: gelbe_seiten}
+  h4: {number: 72, stage: 2, route: das_oertliche}
 measurements:
   crawler:
     label: Website lesen
@@ -112,7 +114,7 @@ measurements:
         - {supplier: apify, endpoint: "johnvc~google-images-api", key: APIFY_TOKEN, built: true}
         - {supplier: browser, endpoint: "https://www.google.de/search?tbm=isch", key: null, built: true}
   directories:
-    label: Karten-Einträge
+    label: Karten- und Verzeichniseinträge
     routes: []
     variants:
       apple_maps:
@@ -120,6 +122,10 @@ measurements:
         - {supplier: apify, endpoint: "zen-studio~apple-maps-scraper-pro", key: APIFY_TOKEN, built: true}
       bing_maps:
         - {supplier: apify, endpoint: "karamelo~bing-maps-scraper", key: APIFY_TOKEN, built: true}
+      gelbe_seiten:
+        - {supplier: apify, endpoint: "apify~google-search-scraper", key: APIFY_TOKEN, built: true, note: "Die robots.txt von gelbeseiten.de sperrt die eigene Suche (/suche); deshalb sucht Google die Eintragsseiten (/gsbiz), die dann direkt gelesen werden."}
+      das_oertliche:
+        - {supplier: website_crawler, endpoint: "https://www.dasoertliche.de/", key: null, built: true}
   assistants:
     label: KI-Antworten
     routes: []

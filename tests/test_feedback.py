@@ -515,7 +515,7 @@ def test_the_new_steps_have_a_label_in_their_event(routes: RouteMap, places: Pla
         feedback.measurement_running(step, "x")
 
     assert [event.label for event in places.file] == [
-        "Karten-Einträge (Apple, Bing)",
+        "Einträge (Apple Karten, Bing, Gelbe Seiten, Das Örtliche)",
         "Google-Anzeigen",
         "Facebook- und Instagram-Anzeigen",
     ]
