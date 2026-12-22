@@ -47,17 +47,11 @@ class Supplier(BaseModel):
     phone: str | None = None
     tax_number: str | None = None
     vat_id: str | None = None
-    iban: str = Field(min_length=1)
-    bic: str = Field(min_length=1)
-    bank_name: str = Field(min_length=1)
+    iban: str = ""
+    bic: str = ""
+    bank_name: str = ""
     small_business: bool = False
     payment_terms_days: int = Field(default=DEFAULT_PAYMENT_TERMS_DAYS, ge=0)
-
-    @model_validator(mode="after")
-    def _has_tax_id(self) -> "Supplier":
-        if not (self.tax_number or self.vat_id):
-            raise ValueError("supplier needs tax_number or vat_id")
-        return self
 
 
 class Position(BaseModel):

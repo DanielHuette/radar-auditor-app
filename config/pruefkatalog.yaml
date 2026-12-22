@@ -562,7 +562,7 @@ areas:
     customer_impact: Was erst durch Skripte erscheint, wird von Suchmaschinen leicht übersehen.
   - id: b3
     weight: '1.353'
-    name: Seitentitel und Vorschautext sind je Seite vorhanden und nicht doppelt
+    name: Seitentitel und Vorschautext sind je Seite vorhanden, nicht doppelt und nicht zu lang
     why: Titel und Vorschautext sind das, was Kunden im Suchergebnis lesen. Jede Seite braucht eigene Texte.
     provider: bing
     kind: kriterium
@@ -571,9 +571,11 @@ areas:
     requires_paid: false
     requires_access: false
     quick_check: true
-    thresholds: {}
+    thresholds:
+      title_max_chars: 60
+      description_max_chars: 160
     customer_question: Hat jede Seite einen eigenen Titel und Vorschautext?
-    customer_impact: Fehlende oder doppelte Texte machen Treffer unklar und bringen weniger Klicks.
+    customer_impact: Fehlende, doppelte oder abgeschnittene Texte machen Treffer unklar und bringen weniger Klicks.
   - id: b4
     weight: '1.353'
     name: Die Überschriften sind logisch gegliedert

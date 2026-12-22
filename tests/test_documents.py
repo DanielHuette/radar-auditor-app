@@ -139,16 +139,15 @@ def test_audit_quotes_are_not_built_from_data(
     report_document_repositories.save_document.assert_not_called()
 
 
-def test_supplier_without_tax_id(
+def test_supplier_before_founding_needs_no_tax_id_or_bank(
     report_document_repositories: MagicMock, report_supplier: dict[str, object]
 ) -> None:
+    keys = ("tax_number", "vat_id", "iban", "bic", "bank_name")
     report_document_repositories.settings_value.side_effect = lambda key: {
-        **report_supplier,
-        "tax_number": None,
+        k: v for k, v in report_supplier.items() if k not in keys
     }
 
-    with pytest.raises(RenderError, match="tax_number or vat_id"):
-        builder.load_supplier(report_document_repositories)
+    assert builder.load_supplier(report_document_repositories).iban == ""
 
 
 def test_quote_is_valid_for_fourteen_days(

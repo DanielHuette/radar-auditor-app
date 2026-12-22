@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from pydantic import HttpUrl, TypeAdapter
@@ -110,6 +111,7 @@ PLACES_MEASUREMENT = "places"
 DEFAULT_PLACE_ROUTE = "places_api"
 NOT_RUN_REASON = "Die Messung wurde nicht ausgeführt"
 PROBE_ITEMS = 1
+RECHECK_LIMIT = 10
 ASSISTANT_SERVICES = {
     google_ai_mode.POST_PATH: Source.GOOGLE_AI,
     bing_copilot.POST_PATH: Source.COPILOT,
@@ -1084,13 +1086,41 @@ async def _google_searches(
         _note_apify_failures(notes, apify, len(left))
         measured, left = [*measured, *apify.results], apify.failed
     if not left:
-        return measured
+        return await _confirmed_google(context, measured, notes)
     batch = await serp.search_all(context.browser, _granted_google_phrases(context, left, notes))
     if batch.deferred:
         state.blocked_reason = batch.reason or "Google blocked the browser"
         notes.failure = state.blocked_reason
     _defer(batch, "web", state.deferred, notes)
-    return [*measured, *batch.results]
+    return await _confirmed_google(context, [*measured, *batch.results], notes)
+
+
+async def _confirmed_google(
+    context: _Context, results: list[SerpResult], notes: _Notes
+) -> list[SerpResult]:
+    """Search again where the customer's site is missing and drop results that do not repeat."""
+    website = context.customer.website
+    if website is None or context.probe:
+        return results
+    own = (urlsplit(str(website)).hostname or "").removeprefix("www.")
+    doubtful = [
+        result
+        for result in results
+        if result.route != "dataforseo"
+        and own not in {host.lower().removeprefix("www.") for _, host in result.organic}
+    ][:RECHECK_LIMIT]
+    if not doubtful:
+        return results
+    again = await _apify_web(context, [result.phrase for result in doubtful])
+    second = {result.phrase: result for result in again.results}
+    unreliable = {
+        result.phrase
+        for result in doubtful
+        if result.phrase in second and not serp.results_agree(result, second[result.phrase])
+    }
+    if unreliable:
+        notes.append(f"{len(unreliable)} Google searches did not repeat and are left out")
+    return [result for result in results if result.phrase not in unreliable]
 
 
 def _resume(notes: _Notes, phrases: list[str], probe: bool) -> tuple[list[SerpResult], list[str]]:

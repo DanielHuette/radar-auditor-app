@@ -240,7 +240,8 @@ checks:
     keine Mindestwortzahl. {block:page_grading}
   b3: >-
     Mangel einer Seite: kein Seitentitel, kein Vorschautext (meta description), oder ein Titel
-    oder Vorschautext, der genauso auf einer anderen Seite steht. Es gibt keine Längengrenze.
+    oder Vorschautext, der genauso auf einer anderen Seite steht, ein Titel länger als
+    {t:title_max_chars} Zeichen oder ein Vorschautext länger als {t:description_max_chars} Zeichen.
     {block:page_grading}
   b4: >-
     Mangel einer Seite ist keine Hauptüberschrift (h1) oder eine übersprungene Überschriftenebene

@@ -27,6 +27,7 @@ from radarauditor.scoring.checks.common import (
     names_match,
     normalise_name,
     not_measurable,
+    number,
     phone_key,
     schema_objects,
     service_pages,
@@ -319,9 +320,25 @@ def titles_and_descriptions(raw: RawAudit, thresholds: Thresholds) -> CheckRetur
     repeated_descriptions = duplicates((str(page.url), page.meta_description) for page in pages)
     shared_title = {url for urls in repeated_titles.values() for url in urls}
     shared_description = {url for urls in repeated_descriptions.values() for url in urls}
+    title_max = number(thresholds, "title_max_chars")
+    description_max = number(thresholds, "description_max_chars")
     reasons: dict[str, list[str]] = {}
+    too_long: dict[str, list[str]] = {}
     for page in pages:
         url = str(page.url)
+        long_texts = [
+            reason
+            for reason, applies in (
+                ("title_too_long", len((page.title or "").strip()) > title_max),
+                (
+                    "description_too_long",
+                    len((page.meta_description or "").strip()) > description_max,
+                ),
+            )
+            if applies
+        ]
+        if long_texts:
+            too_long[url] = long_texts
         found = [
             reason
             for reason, applies in (
@@ -334,7 +351,12 @@ def titles_and_descriptions(raw: RawAudit, thresholds: Thresholds) -> CheckRetur
         ]
         if found:
             reasons[url] = found
-    return gradation(list(reasons), website), {
+    outcome = gradation(list(reasons), website)
+    if too_long and outcome is CheckOutcome.PASSED:
+        outcome = CheckOutcome.PARTIAL
+    for url, long_texts in too_long.items():
+        reasons[url] = reasons.get(url, []) + long_texts
+    return outcome, {
         "pages_total": len(pages),
         "pages_with_problem": listed(reasons),
         "problems_by_page": dict(list(reasons.items())[:10]),

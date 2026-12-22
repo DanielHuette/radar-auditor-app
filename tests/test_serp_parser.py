@@ -315,3 +315,24 @@ def test_deferral_note_names_count_and_reason() -> None:
 
     assert note == "2 searches deferred to a retry: www.google.de shows a bot check"
     assert serp.DEFERRAL_NOTE in note
+
+
+def test_a_repeat_with_mostly_other_sites_does_not_agree() -> None:
+    from datetime import UTC, datetime
+
+    from radarauditor.collectors.serp import results_agree
+    from radarauditor.collectors.snapshot import SerpResult
+
+    def result(*hosts: str) -> SerpResult:
+        return SerpResult(
+            phrase="maler",
+            organic=list(enumerate(hosts, 1)),
+            local_pack=[],
+            ai_overview_present=False,
+            ai_overview_mentions=[],
+            people_also_ask=[],
+            measured_at=datetime.now(UTC),
+        )
+
+    assert results_agree(result("a.de", "b.de", "c.de"), result("www.a.de", "b.de", "x.de"))
+    assert not results_agree(result("a.de", "b.de", "c.de"), result("x.de", "y.de", "c.de"))

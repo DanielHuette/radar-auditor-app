@@ -58,6 +58,23 @@ class SearchBatch:
     reason: str | None = None
 
 
+def results_agree(first: SerpResult, second: SerpResult, minimum: float = 0.5) -> bool:
+    """Whether two fetches of one search show largely the same sites.
+
+    Google answers some automated searches with a plausible but false result page. A repeat of a
+    true search keeps most sites, a repeat of a false one does not.
+    """
+    before = {_bare_host(host) for _, host in first.organic[:10]}
+    after = {_bare_host(host) for _, host in second.organic[:10]}
+    if not before or not after:
+        return True
+    return len(before & after) / len(before) >= minimum
+
+
+def _bare_host(host: str) -> str:
+    return host.lower().removeprefix("www.")
+
+
 def deferral_note(count: int, reason: str | None) -> str:
     return f"{count} {DEFERRAL_NOTE}: {reason or 'unknown reason'}"
 

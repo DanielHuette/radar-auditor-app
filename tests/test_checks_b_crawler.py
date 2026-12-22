@@ -28,7 +28,7 @@ SAME_PAGE_LIMITS = find_check(
     load_catalogue(Path(__file__).resolve().parent.parent / "config" / "pruefkatalog.yaml"), "b22"
 ).thresholds
 THRESHOLDS: dict[str, dict[str, float | int | str]] = {
-    "b3": {},
+    "b3": {"title_max_chars": 60, "description_max_chars": 160},
     "b4": {},
     "b5": {},
     "b10": {},
@@ -192,6 +192,19 @@ def test_b3_problems_on_subpages_only_are_partial_and_list_each_page(
     outcome, measured = _run("b3", raw)
     assert outcome is Outcome.PARTIAL
     assert measured["problems_by_page"] == {SUBPAGE: ["no_description"]}
+
+
+def test_b3_too_long_texts_are_partial_and_named(
+    raw_audit_full: RawAudit, with_website: Edit
+) -> None:
+    raw = _update_url(
+        raw_audit_full, with_website, SUBPAGE, title="x" * 61, meta_description="y" * 161
+    )
+    outcome, measured = _run("b3", raw)
+    assert outcome is Outcome.PARTIAL
+    assert measured["problems_by_page"] == {
+        SUBPAGE: ["title_too_long", "description_too_long"]
+    }
 
 
 @pytest.mark.parametrize(("broken", "expected"), SHARE_BOUNDARY)

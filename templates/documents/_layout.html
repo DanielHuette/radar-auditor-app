@@ -51,7 +51,7 @@ ol.clauses li { margin-bottom: 3mm; }
       <td>{{ supplier.name }}{% if supplier.owner %}<br>Inhaber: {{ supplier.owner }}{% endif %}<br>{{ supplier.street }}, {{ supplier.postal_code }} {{ supplier.city }}</td>
       <td>{{ supplier.email }}{% if supplier.phone %}<br>{{ supplier.phone }}{% endif %}</td>
       <td>{% if supplier.tax_number %}Steuernummer: {{ supplier.tax_number }}{% endif %}{% if supplier.vat_id %}{% if supplier.tax_number %}<br>{% endif %}USt-IdNr.: {{ supplier.vat_id }}{% endif %}</td>
-      <td>{{ supplier.bank_name }}<br>IBAN: {{ supplier.iban }}<br>BIC: {{ supplier.bic }}</td>
+      <td>{% if supplier.iban %}{{ supplier.bank_name }}<br>IBAN: {{ supplier.iban }}<br>BIC: {{ supplier.bic }}{% endif %}</td>
     </tr>
   </table>
 </div>
