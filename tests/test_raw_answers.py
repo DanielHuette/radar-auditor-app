@@ -66,5 +66,13 @@ async def test_the_unchanged_answer_of_an_apify_run_is_kept_under_its_step() -> 
         )
 
     assert result == items
-    assert list(stored) == ["search_google-apify-apify~google-search-scraper.json"]
-    assert b"organicResults" in stored["search_google-apify-apify~google-search-scraper.json"]
+    assert list(stored) == ["search_google-apify-apify_google-search-scraper.json"]
+    assert b"organicResults" in stored["search_google-apify-apify_google-search-scraper.json"]
+
+
+def test_a_file_name_holds_no_character_the_storage_refuses() -> None:
+    from radarauditor.collectors.raw_answers import file_name
+
+    name = file_name("listings", "apify", "zen-studio~apple-maps-scraper-pro")
+
+    assert name == "listings-apify-zen-studio_apple-maps-scraper-pro.json"

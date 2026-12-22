@@ -17,7 +17,7 @@ def bind(sink: RawSink | None) -> None:
 
 
 def file_name(step: str, supplier: str, what: str, extension: str = "json") -> str:
-    safe = re.sub(r"[^A-Za-z0-9_.~-]+", "_", what).strip("_")
+    safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", what).strip("_")
     return f"{step}-{supplier}-{safe}.{extension}"
 
 
