@@ -39,7 +39,7 @@ Die wichtigsten Zeilen:
 | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | Zugang zu DataForSEO |
 | `APIFY_TOKEN` | Zugang zu Apify |
 | `OPENAI_API_KEY` | freiwillig, Ersatzweg für ChatGPT |
-| `ANTHROPIC_API_KEY` | Schlüssel aus der Anthropic Console für Claude Code im Container |
+| `CLAUDE_CODE_OAUTH_TOKEN` | Schlüssel des Claude-Abos für Claude Code im Container, erzeugt durch `abo-anmelden.sh` |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | nur für Audits mit Kundenzugang |
 | `NTFY_SERVER`, `NTFY_TOPIC`, `NTFY_TOKEN` | freiwillig, Benachrichtigung aufs Handy; leeres `NTFY_TOPIC` schaltet sie ab |
 | `EVENT_ENDPOINT` | Empfangsadresse der Kundenverwaltung für Ereignisse; leer schaltet die Zustellung ab |
@@ -106,7 +106,7 @@ docker compose -f docker-compose.yml -f docker-compose.server.yml exec worker ra
 
 ## 6. Claude Code im Container
 
-Claude Code ist im Abbild installiert und meldet sich mit dem Schlüssel aus der Anthropic Console an (`ANTHROPIC_API_KEY`). Die Kosten gehen vom Guthaben der Console ab; `ANTHROPIC_EUR_PER_USD` rechnet sie in Euro um. Das Programm ruft Claude Code für die Auswertung (`/auswerten`), die Optimierung (`/optimieren`), Antwortentwürfe auf Bewertungen (`/antworten`), das Urteil im Qualitäts-Audit (`/qualitaet-auswerten`), den Audit-Manager (`/audit-begleiten`), den Kontroll-Agenten, den Reparatur-Agenten und für die Fragen an Claude im Bereich Claude auf.
+Claude Code ist im Abbild installiert und meldet sich über das Claude-Abo an (`CLAUDE_CODE_OAUTH_TOKEN`, erzeugt durch `sh abo-anmelden.sh`). `ANTHROPIC_EUR_PER_USD` rechnet den gemeldeten Gegenwert in Euro um. Das Programm ruft Claude Code für die Auswertung (`/auswerten`), die Optimierung (`/optimieren`), Antwortentwürfe auf Bewertungen (`/antworten`), das Urteil im Qualitäts-Audit (`/qualitaet-auswerten`), den Audit-Manager (`/audit-begleiten`), den Kontroll-Agenten, den Reparatur-Agenten und für die Fragen an Claude im Bereich Claude auf.
 
 Prüfen:
 
@@ -114,7 +114,7 @@ Prüfen:
 docker compose -f docker-compose.yml -f docker-compose.server.yml exec worker claude auth status
 ```
 
-Die Antwort zeigt `"loggedIn": true` und `"authMethod": "api_key"`. Alle zehn Minuten schickt der Worker eine kurze Probe an Claude Code. Antwortet es nicht, nimmt der Worker keine neuen Audits an; im Protokoll steht dann `No new audits while Claude Code is unavailable: …`.
+Die Antwort zeigt `"loggedIn": true`. Alle zehn Minuten schickt der Worker eine kurze Probe an Claude Code. Antwortet es nicht, nimmt der Worker keine neuen Audits an; im Protokoll steht dann `No new audits while Claude Code is unavailable: …`.
 
 ## 7. Einmalige Anmeldung im Serverbrowser
 
@@ -215,7 +215,7 @@ docker compose -f docker-compose.yml -f docker-compose.server.yml up -d
 | `docker ps` zeigt `(unhealthy)` | drei Minuten kein Lebenszeichen; das Protokoll nennt den Grund (Supabase nicht erreichbar, falscher Schlüssel, falsches Token) |
 | Protokoll: `missing environment variables: …` | die genannte Zeile in der `.env` ist leer; ausfüllen und mit `up -d` neu starten |
 | Start bricht ab: Netz `supabase_default` fehlt | Supabase läuft nicht; erst Supabase starten |
-| Protokoll: `No new audits while Claude Code is unavailable` | `ANTHROPIC_API_KEY` fehlt oder ist ungültig, oder das Guthaben der Anthropic Console ist aufgebraucht; `claude auth status` prüfen (Abschnitt 6) |
+| Protokoll: `No new audits while Claude Code is unavailable` | `CLAUDE_CODE_OAUTH_TOKEN` fehlt, ist abgelaufen oder das Kontingent des Abos ist gerade ausgeschöpft; `claude auth status` prüfen (Abschnitt 6) |
 | Anmelde-Container: `error: no Playwright Chromium` | der Bau des Abbilds wurde unterbrochen; mit `build --no-cache` neu bauen |
 | http://localhost:6080 lädt nicht | der SSH-Tunnel aus Abschnitt 7 ist nicht offen, oder der Anmelde-Container läuft nicht |
 

@@ -72,11 +72,13 @@ async def test_a_step_the_agent_cannot_fix_waits_for_the_next_run_and_warns_ever
     agent = Agent(repositories, fixes=False)
 
     outcomes = [
-        await repair.repair_failed_steps(AUDIT_ID, repositories, collector_settings, agent)
+        await repair.repair_failed_steps(
+            AUDIT_ID, repositories, collector_settings, agent, lambda: NOW
+        )
         for _ in range(repair.WARNING_EVERY)
     ]
 
-    assert outcomes[-1] == repair.RepairOutcome(False, None)
+    assert outcomes[-1] == repair.RepairOutcome(False, NOW + repair.STUCK_WAIT)
     warnings = [event for event in _events(repositories) if event[0] is Result.WARNING]
     assert warnings == [(Result.WARNING, repair.WARNING_LABEL, "bing")]
     stored = StepStore(AUDIT_ID, repositories).stored("bing")

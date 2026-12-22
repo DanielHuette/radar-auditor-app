@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 WARNING_EVERY = 5
 NON_BLOCKING_STEPS = frozenset({"ads_google", "ads_meta"})
 CREDIT_WAIT = timedelta(hours=1)
+STUCK_WAIT = timedelta(days=1)
 TAKEOVER_LABEL = "Audit-Agent übernimmt"
 DONE_LABEL = "Audit-Agent: Teil erledigt"
 WARNING_LABEL = "Audit-Agent: Teil scheitert weiter"
@@ -70,6 +71,7 @@ async def repair_failed_steps(
     clock: Clock = lambda: datetime.now(UTC),
 ) -> RepairOutcome:
     store = StepStore(audit_id, repositories)
+    stuck = False
     for step, reason in blocking_failures(store).items():
         attempt = store.count_attempt(step)
         label = step_label(step)
@@ -105,6 +107,7 @@ async def repair_failed_steps(
                 step,
             )
         elif attempt % WARNING_EVERY == 0:
+            stuck = True
             still = blocking_failures(store).get(step, reason)
             _event(
                 repositories,
@@ -121,6 +124,8 @@ async def repair_failed_steps(
     waiting = any(
         (stored := store.stored(step)) is not None and stored.credit_short for step in left
     )
+    if stuck:
+        return RepairOutcome(False, clock() + STUCK_WAIT)
     return RepairOutcome(False, clock() + CREDIT_WAIT if waiting else None)
 
 

@@ -125,14 +125,14 @@ Jeder Knopf legt eine Zeile in der Tabelle `documents` an. Der Worker erstellt d
 
 ## 11. Wenn Claude Code nicht antwortet
 
-Claude Code läuft im Container und meldet sich mit dem Anthropic-Console-Schlüssel des Servers an (`ANTHROPIC_API_KEY`). Ein Abo oder eine Anmeldung von Hand brauchst du nicht; die Kosten gehen vom Console-Guthaben ab. Alle 10 Minuten prüft der Worker, ob Claude Code installiert ist, mit dem Schlüssel angemeldet ist und auf eine kurze Probe („Antworte nur mit OK.“) antwortet. Antwortet es nicht, nimmt der Worker keine neuen Audits an. Laufende Auswertungen versucht er nach 10 Minuten, 30 Minuten, 2 Stunden und dann alle 6 Stunden erneut; auch der Audit-Manager startet nach diesem Takt neu.
+Claude Code läuft im Container und ist über das Claude-Abo angemeldet (`CLAUDE_CODE_OAUTH_TOKEN`). Den Schlüssel erzeugt einmal im Jahr `sh /opt/radarauditor/abo-anmelden.sh` auf dem Server. Alle 10 Minuten prüft der Worker, ob Claude Code installiert und angemeldet ist und auf eine kurze Probe („Antworte nur mit OK.“) antwortet. Antwortet es nicht, nimmt der Worker keine neuen Audits an. Laufende Auswertungen versucht er nach 10 Minuten, 30 Minuten, 2 Stunden und dann alle 6 Stunden erneut; auch der Audit-Manager startet nach diesem Takt neu.
 
 Den Grund zeigt das Cockpit im Kasten **Sammler**:
 
 | Meldung | Was du tust |
 |---|---|
 | Claude Code ist nicht installiert | Container neu bauen und starten: `docker compose -f docker-compose.yml -f docker-compose.server.yml up -d --build` |
-| Claude Code ist nicht mit dem Server-Schlüssel angemeldet | `docker compose exec worker claude auth status` muss `"loggedIn": true` und `"authMethod": "api_key"` zeigen. Sonst den Schlüssel `ANTHROPIC_API_KEY` in der Server-Einstellung prüfen (siehe [SERVER.de.md](SERVER.de.md)) und den Container neu starten (Befehl wie oben) |
+| Claude Code ist nicht über das Abo angemeldet | `docker compose exec worker claude auth status` muss `"loggedIn": true` zeigen. Sonst `sh /opt/radarauditor/abo-anmelden.sh` auf dem Server ausführen |
 | Das Console-Guthaben von Anthropic ist aufgebraucht | Guthaben in der Anthropic Console aufladen; nach spätestens 10 Minuten nimmt der Worker wieder Audits an |
 | Claude Code hat nicht rechtzeitig geantwortet / hat mit einem Fehler geantwortet | abwarten, die nächste Probe kommt nach 10 Minuten; den genauen Fehler zeigt `docker compose logs worker` |
 

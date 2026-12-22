@@ -361,8 +361,8 @@ async def test_web_search_makes_no_request_once_the_monthly_cost_cap_is_reached(
 
 
 @respx.mock
-@pytest.mark.parametrize(("count", "timeout"), [(1, "150"), (12, "150"), (13, "156"), (25, "300")])
-async def test_web_search_gives_the_run_four_seconds_per_result_page(
+@pytest.mark.parametrize(("count", "timeout"), [(1, "360"), (6, "360"), (7, "420"), (25, "1500")])
+async def test_web_search_gives_the_run_twenty_seconds_per_result_page(
     settings: Settings, ledger: Ledger, count: int, timeout: str
 ) -> None:
     phrases = [f"Phrase {index}" for index in range(count)]

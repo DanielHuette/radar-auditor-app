@@ -125,7 +125,7 @@ Ein Auftrag, der scheitert, wird bis zu dreimal wiederholt; danach stehen Auftra
 Rechtslage der Kontaktwege mit Quellen: [KONTAKTWEGE.de.md](KONTAKTWEGE.de.md).
 
 ## Übergabe an Claude Code
-**Context:** Der Worker schreibt nichts in Alltagssprache; das macht Claude Code im Container, angemeldet mit dem Anthropic-Console-Schlüssel des Servers (`ANTHROPIC_API_KEY`). Die Kosten kommen aus dem Console-Guthaben und werden mit `ANTHROPIC_EUR_PER_USD` in Euro umgerechnet und je Audit in `audit_costs` gebucht. | **Input:** Ordner `work/analyse/<Auftragsnummer>/`. | **Output:** Befunde, Texte und Urteile in Supabase.
+**Context:** Der Worker schreibt nichts in Alltagssprache; das macht Claude Code im Container, angemeldet über das Claude-Abo (`CLAUDE_CODE_OAUTH_TOKEN`). Der von Claude Code gemeldete Gegenwert wird mit `ANTHROPIC_EUR_PER_USD` in Euro umgerechnet und je Audit in `audit_costs` gebucht; bezahlt wird er durch das Abo. | **Input:** Ordner `work/analyse/<Auftragsnummer>/`. | **Output:** Befunde, Texte und Urteile in Supabase.
 
 Hier ruft das Programm Claude Code auf:
 

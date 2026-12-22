@@ -13,7 +13,7 @@ Was du am Ende hast:
 | DataForSEO | Suchergebnisse, Maps, Fragen an ChatGPT und Gemini, Google KI-Modus, Anzeigen | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` |
 | Apify | Google-Suche, Profile in sozialen Netzwerken | `APIFY_TOKEN` |
 | OpenAI | freiwillig: Ersatzweg für ChatGPT | `OPENAI_API_KEY` |
-| Anthropic Console | Claude Code im Container | `ANTHROPIC_API_KEY` |
+| Claude-Abo | Claude Code im Container | `CLAUDE_CODE_OAUTH_TOKEN` |
 | ntfy | freiwillig: Benachrichtigung aufs Handy | `NTFY_SERVER`, `NTFY_TOPIC`, `NTFY_TOKEN` |
 
 Alle Schlüssel kommen nur in die `.env` auf dem Server ([SERVER.de.md](SERVER.de.md) Abschnitt 2), nie ins Repository und nie in eine Nachricht.
@@ -87,18 +87,12 @@ ChatGPT wird zuerst über DataForSEO gefragt, dann auf chatgpt.com im Serverbrow
 1. Auf https://platform.openai.com/api-keys **Create new secret key** klicken und den Schlüssel kopieren.
 2. Er kommt als `OPENAI_API_KEY` in die `.env`. `OPENAI_MODEL` auf der Vorgabe lassen. Leer heißt: kein Ersatzweg.
 
-## 7. Anthropic Console (Claude Code)
+## 7. Claude-Abo (Claude Code)
 
-Claude Code läuft im Worker-Container und meldet sich mit einem Schlüssel aus der Anthropic Console an. Die Kosten gehen vom Guthaben der Console ab.
+Claude Code läuft im Worker-Container und ist über das Claude-Abo angemeldet.
 
-1. Auf https://console.anthropic.com anmelden, unter **Billing** Guthaben aufladen.
-2. Unter **API Keys** → **Create Key** einen Schlüssel für den Server anlegen und kopieren.
-3. Der Schlüssel kommt als `ANTHROPIC_API_KEY` in die `.env`. Auf dem RepoCity-Server liegt er im Tresor von Supabase unter dem Namen `anthropic_api_key`, und `/opt/betrieb/radar_zugang.py` schreibt ihn von dort in die `.env`. Eintragen in den Tresor, im SQL Editor von Supabase Studio:
-
-   ```sql
-   select vault.create_secret('<Schlüssel>', 'anthropic_api_key');
-   ```
-4. `ANTHROPIC_EUR_PER_USD=1` so lassen. Prüfen, ob Claude Code angemeldet ist: [SERVER.de.md](SERVER.de.md) Abschnitt 6.
+1. Auf dem Server `sh /opt/radarauditor/abo-anmelden.sh` ausführen: Link öffnen, mit dem Claude-Konto bestätigen, Schlüssel einfügen. Der Schlüssel landet als `CLAUDE_CODE_OAUTH_TOKEN` in der `.env` und gilt ein Jahr.
+2. `ANTHROPIC_EUR_PER_USD=1` so lassen. Prüfen, ob Claude Code angemeldet ist: [SERVER.de.md](SERVER.de.md) Abschnitt 6.
 
 ## 8. ntfy (freiwillig)
 
